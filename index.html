@@ -304,17 +304,17 @@
     <section id="view-track" class="hidden max-w-3xl mx-auto space-y-5">
       <div class="bg-white rounded-2xl p-6 card-shadow border border-amber-900/10">
         <h2 class="text-xl font-black text-[#4A321F] mb-1">📦 顧客預訂與出貨進度查詢</h2>
-        <p class="text-xs text-stone-500 mb-4">請輸入<strong>完整手機號碼</strong>、<strong>完整市話號碼（含區碼）</strong>或<strong>完整訂單編號</strong>，即時查看每件鮮果的出貨狀態。</p>
+        <p class="text-xs text-stone-500 mb-4">請輸入<strong>完整手機號碼</strong>查詢有遮罩的訂單明細；若需<strong>修改</strong>或<strong>刪除</strong>訂單，請再輸入對應的<strong>訂單編號</strong>進行核對。</p>
 
         <p class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3">
-          💡 若需「<strong>修改</strong>」或「<strong>刪除</strong>」尚未出貨的訂單，請同時填寫「<strong>訂購人電話</strong>」與「<strong>訂單編號</strong>」進行雙重核對。
+          💡 輸入「<strong>手機號碼</strong>」即可查詢有遮罩的訂單；如需「<strong>修改</strong>」或「<strong>刪除</strong>」未出貨訂單，請再填寫「<strong>訂單編號</strong>」核對後操作。
         </p>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
-          <input type="text" id="track-query" placeholder="訂購人電話（例：0912345678 或 037932298）"
+          <input type="text" id="track-query" placeholder="請輸入完整手機號碼（例：0912345678）"
             onkeydown="if(event.key==='Enter') searchCustomerOrders()"
             class="px-4 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
-          <input type="text" id="track-order-id" placeholder="訂單編號（例：ORD-20261203-123，選填／修改刪除必填）"
+          <input type="text" id="track-order-id" placeholder="如需修改／刪除，請再輸入訂單編號（例：ORD-20261203-123）"
             onkeydown="if(event.key==='Enter') searchCustomerOrders()"
             class="px-4 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
         </div>
@@ -1864,72 +1864,80 @@
       return s.slice(0, Math.min(6, s.length)) + '***（個資已遮罩）';
     }
 
+    function isValidMobilePhone(normPhone) {
+      return /^09\d{8}$/.test(normPhone);
+    }
+
     async function searchCustomerOrders(forceFetch = false) {
-      const rawPhone = (document.getElementById('track-query')?.value || '').trim().toLowerCase();
+      const rawPhone = (document.getElementById('track-query')?.value || '').trim();
       const rawOrderId = (document.getElementById('track-order-id')?.value || '').trim().toLowerCase();
       const container = document.getElementById('track-results');
 
-      if (!rawPhone && !rawOrderId) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-400 border border-stone-200">請輸入訂購人電話或訂單編號進行查詢</div>`;
+      if (!rawPhone) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-400 border border-stone-200">請輸入完整手機號碼查詢有遮罩的訂單</div>`;
         return;
       }
 
       const normQueryPhone = normalizePhone(rawPhone);
-      const isPhoneValid = normQueryPhone ? isValidFullTaiwanPhone(normQueryPhone) : false;
-      const isOrderIdValid = rawOrderId ? /^ord-\d{8}-\d+(?:-\d+)?$/i.test(rawOrderId) : false;
-
-      if ((rawPhone && !isPhoneValid) || (rawOrderId && !isOrderIdValid)) {
+      if (!isValidMobilePhone(normQueryPhone)) {
         container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-rose-700 bg-rose-50/40 border border-rose-200 space-y-1">
-          <p class="font-black">⚠️ 請輸入「完整電話號碼」或「完整訂單編號」進行查詢</p>
-          <p class="text-xs text-stone-600">支援完整手機（如 0912345678）、完整市話（含區碼全碼，如 037932298）或完整訂單編號（如 ORD-20261203-123）。</p>
+          <p class="font-black">⚠️ 請輸入完整的 10 碼手機號碼（例如：0912345678）</p>
+          <p class="text-xs text-stone-600">查詢出貨進度請先輸入完整手機號碼；如需修改或刪除訂單，請再輸入對應的訂單編號。</p>
         </div>`;
         return;
       }
 
-      // Fetch matching records from GAS if not already loaded in memory or if forceFetch is requested
-      if (true) {
-        try {
-          const params = new URLSearchParams({ mode: 'track' });
-          if (isPhoneValid) params.set('phone', normQueryPhone);
-          if (isOrderIdValid) params.set('orderId', rawOrderId.toUpperCase());
-          const resp = await fetch(`${GAS_URL}?${params.toString()}`);
-          const json = await resp.json();
-          if (json && json.status === 'unauthorized') {
-            container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-xs text-amber-900 bg-amber-50 border border-amber-200 space-y-1">
-              <p class="font-black">⚠️ 後端尚未啟用「查詢出貨」模式（mode=track）</p>
-              <p>請確認 Google Apps Script 已更新最新指令碼並重新「部署 → 管理部署作業 → 建立新版本」。</p>
-            </div>`;
-            return;
-          }
-          if (json && json.status === 'ok' && Array.isArray(json.orders)) {
-            const fetched = json.orders.map(o => ({
-              ...o,
-              buyerPhone: normalizePhone(o.buyerPhone) || String(o.buyerPhone || ''),
-              recipientPhone: normalizePhone(o.recipientPhone) || String(o.recipientPhone || '')
-            }));
-            fetched.forEach(fo => {
-              const idx = orders.findIndex(existing => existing.orderId === fo.orderId);
-              if (idx >= 0) orders[idx] = fo;
-              else orders.unshift(fo);
-            });
-          }
-        } catch (err) {
-          console.error(err);
-        }
-      }
-
-      const matched = orders.filter(o => {
-        const phoneOk = !isPhoneValid || (normalizePhone(o.buyerPhone) === normQueryPhone || normalizePhone(o.recipientPhone) === normQueryPhone);
-        const orderOk = !isOrderIdValid || (String(o.orderId || '').trim().toLowerCase() === rawOrderId);
-        return phoneOk && orderOk;
-      });
-
-      if (matched.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200">查無符合「${escapeHtml(rawOrderId || rawPhone)}」的預訂紀錄，請確認資料是否正確。</div>`;
+      const hasOrderIdInput = rawOrderId.length > 0;
+      const isOrderIdValid = hasOrderIdInput ? /^ord-\d{8}-\d+(?:-\d+)?$/i.test(rawOrderId) : false;
+      if (hasOrderIdInput && !isOrderIdValid) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-rose-700 bg-rose-50/40 border border-rose-200 space-y-1">
+          <p class="font-black">⚠️ 訂單編號格式不正確</p>
+          <p class="text-xs text-stone-600">請輸入完整訂單編號（例如：ORD-20261203-123），或先清空訂單編號僅以手機查詢。</p>
+        </div>`;
         return;
       }
 
-      const dualVerified = isPhoneValid && isOrderIdValid;
+      try {
+        const params = new URLSearchParams({ mode: 'track', phone: normQueryPhone });
+        if (isOrderIdValid) params.set('orderId', rawOrderId.toUpperCase());
+        const resp = await fetch(`${GAS_URL}?${params.toString()}`);
+        const json = await resp.json();
+        if (json && json.status === 'unauthorized') {
+          container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-xs text-amber-900 bg-amber-50 border border-amber-200 space-y-1">
+            <p class="font-black">⚠️ 後端尚未啟用「查詢出貨」模式（mode=track）</p>
+            <p>請確認 Google Apps Script 已更新最新指令碼並重新「部署 → 管理部署作業 → 建立新版本」。</p>
+          </div>`;
+          return;
+        }
+        if (json && json.status === 'ok' && Array.isArray(json.orders)) {
+          const fetched = json.orders.map(o => ({
+            ...o,
+            buyerPhone: normalizePhone(o.buyerPhone) || String(o.buyerPhone || ''),
+            recipientPhone: normalizePhone(o.recipientPhone) || String(o.recipientPhone || '')
+          }));
+          fetched.forEach(fo => {
+            const idx = orders.findIndex(existing => existing.orderId === fo.orderId);
+            if (idx >= 0) orders[idx] = fo;
+            else orders.unshift(fo);
+          });
+        }
+      } catch (err) {
+        console.error(err);
+      }
+
+      const matched = orders.filter(o => {
+        const phoneMatch = normalizePhone(o.buyerPhone) === normQueryPhone || normalizePhone(o.recipientPhone) === normQueryPhone;
+        if (!phoneMatch) return false;
+        if (isOrderIdValid) {
+          return String(o.orderId || '').trim().toLowerCase() === rawOrderId;
+        }
+        return true;
+      });
+
+      if (matched.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200">查無符合「${escapeHtml(rawPhone)}」${isOrderIdValid ? `（單號：${escapeHtml(rawOrderId.toUpperCase())}）` : ''}的預訂紀錄，請確認輸入內容是否正確。</div>`;
+        return;
+      }
 
       container.innerHTML = matched.map(o => {
         const isShipped = o.status === '已出貨';
@@ -1942,14 +1950,16 @@
             : `<span class="px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-black">⏳ 鮮果排單採收中（待出貨）</span>`
           );
 
+        const orderIdMatchedForThisCard = isOrderIdValid && String(o.orderId || '').trim().toLowerCase() === rawOrderId;
+
         let actionBarHtml = '';
         if (isShipped) {
           actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-emerald-200/70 flex items-center justify-between gap-2">
                <span class="text-[11px] text-emerald-800 font-bold">🔒 園主已確認出貨，此訂單已鎖定無法修改或刪除。如需協助請聯繫園主 0963-678-217。</span>
              </div>`;
-        } else if (dualVerified) {
+        } else if (orderIdMatchedForThisCard) {
           actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-2">
-               <span class="text-[11px] text-emerald-800 font-bold">✅ 已核對電話與訂單編號，可修改或刪除此未出貨訂單。</span>
+               <span class="text-[11px] text-emerald-800 font-bold">✅ 已核對手機與訂單編號（${escapeHtml(o.orderId)}），可修改或刪除此未出貨訂單。</span>
                <div class="flex items-center gap-2 shrink-0">
                  <button type="button" onclick="openCustomerOrderEditor('${escapeHtml(o.orderId)}')"
                    class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black transition">
@@ -1965,7 +1975,7 @@
              </div>`;
         } else {
           actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-amber-200/70 flex items-center justify-between gap-2">
-               <span class="text-[11px] text-stone-500">🔐 如需修改或刪除此訂單，請於上方同時輸入「<strong>訂購人電話</strong>」與「<strong>訂單編號</strong>（<code class="font-mono">${escapeHtml(o.orderId)}</code>）」後重新查詢。</span>
+               <span class="text-[11px] text-stone-600">🔐 如需修改或刪除此訂單，請於上方「訂單編號」欄位輸入本筆單號（<code class="font-mono font-bold text-[#4A321F]">${escapeHtml(o.orderId)}</code>）後再按「立即查詢」。</span>
              </div>`;
         }
 
