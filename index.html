@@ -2027,6 +2027,7 @@
 
       if (!rawPhone) {
         container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-400 border border-stone-200">請輸入完整電話號碼查詢有遮罩的訂單</div>`;
+        showToast('⚠️ 請先輸入完整電話號碼');
         return;
       }
 
@@ -2036,6 +2037,7 @@
           <p class="font-black">⚠️ 請輸入完整的電話號碼（手機 10 碼或含區碼市話全碼，例如：0912345678 或 037932298）</p>
           <p class="text-xs text-stone-600">查詢出貨進度請先輸入完整電話號碼；如需修改或刪除訂單，請再輸入對應的收件人電話。</p>
         </div>`;
+        showToast('⚠️ 查詢電話格式不正確');
         return;
       }
 
@@ -2047,10 +2049,16 @@
           <p class="font-black">⚠️ 收件人電話格式不正確</p>
           <p class="text-xs text-stone-600">請輸入完整的收件人電話（手機 10 碼或含區碼市話全碼），或先清空收件人電話僅以查詢電話查詢。</p>
         </div>`;
+        showToast('⚠️ 收件人電話格式不正確');
         return;
       }
 
+      container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-amber-900 border border-amber-200">
+        ⏳ 正在查詢訂單${isRecPhoneValid ? '並核對收件人電話' : ''}...
+      </div>`;
+
       let serverTrackResults = null;
+      let fetchFailed = false;
       try {
         const params = new URLSearchParams({ mode: 'track', phone: normQueryPhone });
         if (isRecPhoneValid) params.set('recipientPhone', normRecPhone);
@@ -2079,9 +2087,12 @@
             if (idx >= 0) orders[idx] = fo;
             else orders.unshift(fo);
           });
+        } else {
+          fetchFailed = true;
         }
       } catch (err) {
         console.error(err);
+        fetchFailed = true;
       }
 
       const matched = serverTrackResults !== null
@@ -2089,8 +2100,20 @@
         : orders.filter(o => o.matchedQueryPhone === normQueryPhone);
 
       if (matched.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200">查無符合「${escapeHtml(rawPhone)}」的預訂紀錄，請確認輸入內容是否正確。</div>`;
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200">${fetchFailed ? '⚠️ 雲端查詢連線逾時或異常，請再按一次「立即查詢」或「重新整理」。' : `查無符合「${escapeHtml(rawPhone)}」的預訂紀錄，請確認輸入內容是否正確。`}</div>`;
+        showToast(fetchFailed ? '⚠️ 雲端連線異常，請重試' : '查無符合的預訂紀錄');
         return;
+      }
+
+      const anyVerified = matched.some(o => o.recipientVerified === true);
+      if (isRecPhoneValid) {
+        if (anyVerified) {
+          showToast('✅ 已核對收件人電話，可修改或刪除符合的未出貨訂單');
+        } else {
+          showToast('⚠️ 輸入的收件人電話與待出貨訂單不符，請確認後再按「立即查詢」');
+        }
+      } else {
+        showToast(`✅ 已查詢到 ${matched.length} 筆訂單（個資已遮罩）`);
       }
 
       container.innerHTML = matched.map(o => {
@@ -2131,8 +2154,11 @@
              <div id="edit-order-box-${escapeHtml(o.orderId)}" class="hidden mt-3 pt-3 border-t-2 border-amber-300 bg-amber-50/70 rounded-xl p-3 space-y-2.5 text-xs">
              </div>`;
         } else {
+          const mismatchHint = isRecPhoneValid
+            ? `⚠️ 您輸入的收件人電話（${escapeHtml(normRecPhone)}）與本筆收件人電話不符，無法解鎖修改／刪除。`
+            : `🔐 如需修改或刪除此訂單，請於上方「收件人電話」欄位輸入本筆的收件人電話後再按「立即查詢」。`;
           actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-amber-200/70 flex items-center justify-between gap-2">
-               <span class="text-[11px] text-stone-600">🔐 如需修改或刪除此訂單，請於上方「收件人電話」欄位輸入本筆的收件人電話後再按「立即查詢」。</span>
+               <span class="text-[11px] ${isRecPhoneValid ? 'text-rose-700 font-bold' : 'text-stone-600'}">${mismatchHint}</span>
              </div>`;
         }
 
