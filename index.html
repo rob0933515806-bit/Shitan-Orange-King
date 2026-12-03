@@ -140,8 +140,8 @@
             <!-- Historical Customer Phone Lookup Bar -->
             <div class="bg-amber-50/90 border border-amber-200 rounded-xl p-3 space-y-2">
               <div class="flex items-center justify-between">
-                <label for="history-phone-input" class="text-xs font-black text-amber-950">🔍 老客戶快速帶入（輸入手機或市話號碼）</label>
-                <span id="history-lookup-status" class="text-[11px] text-amber-700 font-bold">輸入電話自動比對歷史資料</span>
+                <label for="history-phone-input" class="text-xs font-black text-amber-950">🔍 老客戶快速帶入（輸入完整手機或市話號碼後比對）</label>
+                <span id="history-lookup-status" class="text-[11px] text-amber-700 font-bold">輸入完整號碼後按「帶入資料」比對</span>
               </div>
               <div class="flex gap-2">
                 <input type="tel" id="history-phone-input" placeholder="請輸入手機或家用電話（例：0912345678 或 037932298）"
@@ -287,8 +287,7 @@
             <!-- Order Note -->
             <div>
               <label class="block text-xs font-bold text-stone-700 mb-1">整筆訂單備註（選填）</label>
-              <input type="text" id="order-note"
-                class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <input type="text" id="order-note" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
             </div>
 
             <button type="submit" id="submit-btn"
@@ -1252,39 +1251,38 @@
       if (histEl && histEl.value !== cleanVal) histEl.value = cleanVal;
       const norm = normalizePhone(cleanVal);
       const statusEl = document.getElementById('history-lookup-status');
-      if (norm.length >= 8) {
-        const match = customerHistory.find(c => normalizePhone(c.buyerPhone) === norm);
-        if (match) {
-          applyCustomerHistory(match.buyerPhone, false);
-          if (statusEl) {
-            statusEl.textContent = `✅ 已帶入「${match.buyerName}」資料`;
-            statusEl.className = 'text-[11px] text-emerald-700 font-bold';
-          }
-        } else if (statusEl) {
-          statusEl.textContent = '查無此電話紀錄（可按帶入或直接於下方填寫）';
-          statusEl.className = 'text-[11px] text-stone-500 font-bold';
+      if (statusEl) {
+        if (!norm) {
+          statusEl.textContent = '請輸入完整號碼後按「帶入資料」或 Enter';
+          statusEl.className = 'text-[11px] text-amber-700 font-bold';
+        } else {
+          statusEl.textContent = `已輸入 ${norm.length} 碼，按「帶入資料」或 Enter 完整比對`;
+          statusEl.className = 'text-[11px] text-amber-800 font-bold';
         }
-      } else if (statusEl) {
-        statusEl.textContent = '輸入電話自動比對歷史資料';
-        statusEl.className = 'text-[11px] text-amber-700 font-bold';
       }
     }
 
+    function isValidFullTaiwanPhone(normPhone) {
+      // Mobile: exactly 10 digits starting with 09; Landline: 8 to 10 digits starting with 02~08
+      return /^09\d{8}$/.test(normPhone) || /^0[2-8]\d{6,8}$/.test(normPhone);
+    }
+
     async function querySingleCustomerFromCloud(normPhone) {
-      // First check if already in memory (e.g. admin session or current session)
+      // Exact full-number match only
       const localMatch = customerHistory.find(c => normalizePhone(c.buyerPhone) === normPhone);
-      if (localMatch) return localMatch;
+      if (localMatch && normalizePhone(localMatch.buyerPhone) === normPhone) return localMatch;
       try {
         const resp = await fetch(`${GAS_URL}?mode=lookupCustomer&phone=${encodeURIComponent(normPhone)}`);
         const json = await resp.json();
         if (json && json.status === 'ok' && json.customer && json.customer.buyerPhone) {
+          const custNorm = normalizePhone(json.customer.buyerPhone);
+          if (custNorm !== normPhone) return null;
           const cust = {
             ...json.customer,
-            buyerPhone: normalizePhone(json.customer.buyerPhone),
-            defaultRecipientPhone: normalizePhone(json.customer.defaultRecipientPhone) || normalizePhone(json.customer.buyerPhone),
+            buyerPhone: custNorm,
+            defaultRecipientPhone: normalizePhone(json.customer.defaultRecipientPhone) || custNorm,
             recipients: Array.isArray(json.customer.recipients) ? json.customer.recipients : []
           };
-          // Store only this single matched customer in memory for current session
           customerHistory = customerHistory.filter(x => normalizePhone(x.buyerPhone) !== cust.buyerPhone);
           customerHistory.push(cust);
           return cust;
@@ -1299,29 +1297,33 @@
       const raw = document.getElementById('history-phone-input').value.trim();
       const norm = normalizePhone(raw);
       const statusEl = document.getElementById('history-lookup-status');
-      if (norm.length < 7) {
-        showToast('⚠️ 請輸入完整的手機或家用電話號碼（例如 0912345678 或 037932298）');
+      if (!isValidFullTaiwanPhone(norm)) {
+        showToast('⚠️ 請輸入完整的手機（10碼 09開頭）或家用電話號碼（含區碼全碼）再比對');
+        if (statusEl) {
+          statusEl.textContent = '請輸入完整號碼後再比對';
+          statusEl.className = 'text-[11px] text-rose-700 font-bold';
+        }
         return;
       }
       if (statusEl) {
-        statusEl.textContent = '查詢歷史資料中...';
+        statusEl.textContent = '比對完整號碼中...';
         statusEl.className = 'text-[11px] text-blue-700 font-bold';
       }
       const match = await querySingleCustomerFromCloud(norm);
       if (match) {
         applyCustomerHistory(match.buyerPhone, false);
         if (statusEl) {
-          statusEl.textContent = `✅ 已帶入「${match.buyerName}」資料`;
+          statusEl.textContent = `✅ 已比對完整號碼並帶入「${match.buyerName}」資料`;
           statusEl.className = 'text-[11px] text-emerald-700 font-bold';
         }
       } else {
         document.getElementById('buyer-phone').value = norm;
         syncSameAsBuyer();
         if (statusEl) {
-          statusEl.textContent = '查無此電話紀錄（已為您填入電話，請繼續填寫姓名與地址）';
+          statusEl.textContent = '查無此完整號碼紀錄（已為您填入電話，請繼續填寫姓名與地址）';
           statusEl.className = 'text-[11px] text-stone-600 font-bold';
         }
-        showToast('查無此電話歷史紀錄，已幫您填入電話號碼，請於下方填寫姓名與地址');
+        showToast('查無此完整號碼紀錄，已幫您填入電話號碼，請於下方填寫姓名與地址');
       }
     }
 
@@ -1332,15 +1334,6 @@
         inputEl.value = cleanVal;
       }
       syncSameAsBuyer();
-      const norm = normalizePhone(cleanVal);
-      if (norm.length >= 8) {
-        const match = customerHistory.find(c => normalizePhone(c.buyerPhone) === norm);
-        if (match) {
-          const histInput = document.getElementById('history-phone-input');
-          if (histInput && !histInput.value) histInput.value = norm;
-          applyCustomerHistory(match.buyerPhone, false);
-        }
-      }
     }
 
     function toggleDefaultDeliveryFields() {
@@ -1883,7 +1876,11 @@
       const matched = orders.filter(o => {
         const bPhoneDigits = String(o.buyerPhone || '').replace(/\D/g, '').replace(/^0+/, '');
         const rPhoneDigits = String(o.recipientPhone || '').replace(/\D/g, '').replace(/^0+/, '');
-        const phoneMatch = digitsQ.length >= 6 && (bPhoneDigits.includes(digitsQ) || rPhoneDigits.includes(digitsQ));
+        const normQueryPhone = normalizePhone(rawQ);
+        const phoneMatch = normQueryPhone.length >= 7 && (
+          normalizePhone(o.buyerPhone) === normQueryPhone ||
+          normalizePhone(o.recipientPhone) === normQueryPhone
+        );
         return phoneMatch ||
           (o.buyerPhone && o.buyerPhone.toLowerCase().includes(rawQ)) ||
           (o.recipientPhone && o.recipientPhone.toLowerCase().includes(rawQ)) ||
