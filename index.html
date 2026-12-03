@@ -252,7 +252,7 @@
             <!-- Self-Pickup Info Box -->
             <div id="pickup-info" class="hidden p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
               <p class="font-bold">📍 果園自取地點：苗栗縣獅潭鄉新店村156之2號</p>
-              <p>送出預訂後，採收包裝完成時園主將通知您前往取貨（聯絡電話：0963-678-217 謝英杰）。</p>
+              <p>送出預訂後，採收包裝完成時園主將通知您前往取貨（聯絡電話：-678-217 謝英杰）。</p>
             </div>
 
             <!-- Note -->
@@ -305,10 +305,10 @@
         <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center mx-auto text-xl">🔐</div>
         <div>
           <h2 class="text-lg font-black text-[#4A321F]">園主出貨管理後台</h2>
-          <p class="text-xs text-stone-500 mt-1">請輸入園主管理密碼（預設密碼：<code class="bg-stone-100 px-1.5 py-0.5 rounded font-bold">0963</code>）</p>
+          <p class="text-xs text-stone-500 mt-1">請輸入園主管理密碼）</p>
         </div>
         <div class="flex gap-2">
-          <input type="password" id="admin-password" placeholder="輸入密碼 0963"
+          <input type="password" id="admin-password" placeholder="輸入密碼"
             onkeydown="if(event.key==='Enter') loginAdmin()"
             class="flex-1 px-3.5 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
           <button onclick="loginAdmin()" class="px-5 py-2 rounded-xl bg-[#4A321F] text-[#F3D878] font-bold text-sm">進入後台</button>
@@ -928,12 +928,12 @@
     // ==================== 8. ADMIN DASHBOARD & CHECKBOX SHIPMENT ====================
     function loginAdmin() {
       const pw = document.getElementById('admin-password').value.trim();
-      if (pw === '0963') {
+      if (pw === '932298') {
         document.getElementById('admin-login-box').classList.add('hidden');
         document.getElementById('admin-dashboard').classList.remove('hidden');
         syncFromCloud(false);
       } else {
-        showToast('❌ 密碼錯誤（預設密碼為 0963）');
+        showToast('❌ 密碼錯誤');
       }
     }
 
