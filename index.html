@@ -127,7 +127,7 @@
         <!-- Left: Product Selection (7 cols) -->
         <div class="lg:col-span-7 space-y-4">
           <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10">
-            <h2 class="text-lg font-black text-[#4A321F] mb-1">1. 選擇柑橘品種與果粒規格（大 / 中 / 小）</h2>
+            <h2 class="text-lg font-black text-[#4A321F] mb-1">1. 選擇柑橘品種與規格（大 / 中 / 小 / 混和）</h2>
             <p class="text-xs text-stone-500 mb-4">每箱標準 10 斤裝，可自由搭配不同品種與大小果粒加入清單。</p>
 
             <div id="variety-cards" class="space-y-3">
@@ -307,7 +307,7 @@
           <p class="text-xs text-stone-500 mt-1">請輸入管理密碼</p>
         </div>
         <div class="flex gap-2">
-          <input type="password" id="admin-password" placeholder="輸入密碼"
+          <input type="password" id="admin-password" 
             onkeydown="if(event.key==='Enter') loginAdmin()"
             class="flex-1 px-3.5 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
           <button onclick="loginAdmin()" class="px-5 py-2 rounded-xl bg-[#4A321F] text-[#F3D878] font-bold text-sm">進入後台</button>
@@ -329,7 +329,7 @@
             貼上您在試算表「擴充功能 → Apps Script」部署產生的 <strong>網頁應用程式網址（結尾為 <code>/exec</code>）</strong>，按下儲存並測試連線，之後顧客下單與您打勾出貨皆會即時寫入雲端試算表。
           </p>
           <div class="flex flex-col sm:flex-row gap-2">
-            <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/您的部署ID/exec"
+            <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/AKfycbw1-WUG0Rlj75CIWPc_OqhP347GjNXpzrO3MiTpHGwWsKGz5YBcoJpaWOW2UyKHaFLvmw/exec"
               class="flex-1 px-3.5 py-2 text-xs font-mono border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
             <button onclick="saveGasUrl()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shrink-0">
               儲存並立即同步
@@ -365,7 +365,7 @@
 
         <!-- Prep Summary by Variety & Size -->
         <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10">
-          <h3 class="text-base font-black text-[#4A321F] mb-2">📊 待出貨鮮果備貨統計（依品種與大/中/小果）</h3>
+          <h3 class="text-base font-black text-[#4A321F] mb-2">📊 待出貨鮮果備貨統計（依品種與規格）</h3>
           <div id="prep-summary" class="flex flex-wrap gap-2 text-xs">
             <span class="text-stone-400">目前無待出貨品項</span>
           </div>
@@ -430,8 +430,8 @@
       { id: 'fremont', name: '佛利蒙柑', seasonText: '11月中 ~ 12月初', status: '盛產熱銷中', activeMonths: [0,1,2], prices: { '混和': 600 } },
       { id: 'sugar', name: '砂糖橘', seasonText: '11月中 ~ 12月初', status: '盛產熱銷中', activeMonths: [0,1,2], prices: { '混和': 600 } },
       { id: 'emperor', name: '帝王柑', seasonText: '12月初 ~ 12月底', status: '當季採收中', activeMonths: [2,3,4], prices: { '混和': 600 } },
-      { id: 'haili', name: '海梨柑', seasonText: '12月中 ~ 1月中', status: '開放預購中', activeMonths: [3,4,5,6], prices: { '大果': 500, '中果': 450, '小果': 400 } },
-      { id: 'murcott', name: '茂谷柑', seasonText: '1月初 ~ 2月底', status: '年節禮盒預購', activeMonths: [6,7,8,9,10], prices: { '大果': 600, '中果': 500, '小果': 400 } },
+      { id: 'haili', name: '海梨柑', seasonText: '12月中 ~ 1月中', status: '開放預購中', activeMonths: [3,4,5,6], prices: { '大果': 600, '中果': 500, '小果': 400 } },
+      { id: 'murcott', name: '茂谷柑', seasonText: '1月初 ~ 2月底', status: '年節禮盒預購', activeMonths: [6,7,8,9,10], prices: { '大果': 850, '中果': 750, '小果': 600 } },
       { id: 'tankan', name: '桶柑', seasonText: '1月初 ~ 2月底', status: '年節禮盒預購', activeMonths: [6,7,8,9,10], prices: { '大果': 650, '中果': 550, '小果': 450 } }
     ];
 
@@ -544,7 +544,9 @@
           ? 'bg-orange-100 text-orange-800 border-orange-200'
           : 'bg-amber-50 text-amber-800 border-amber-200';
 
-        const sizesHtml = ['大果', '中果', '小果'].map(size => {
+        const sizeKeys = Object.keys(v.prices);
+        const gridColsClass = sizeKeys.length === 1 ? 'grid-cols-1' : (sizeKeys.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3');
+        const sizesHtml = sizeKeys.map(size => {
           const key = `${v.id}|${size}`;
           const qty = cart[key] ? cart[key].qty : 0;
           return `
@@ -573,7 +575,7 @@
               </div>
               <span class="text-xs text-stone-500">產期：${v.seasonText}</span>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="grid ${gridColsClass} gap-2">
               ${sizesHtml}
             </div>
           </div>
