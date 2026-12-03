@@ -1270,7 +1270,32 @@
       }
     }
 
-    function lookupCustomerByPhone() {
+    async function querySingleCustomerFromCloud(normPhone) {
+      // First check if already in memory (e.g. admin session or current session)
+      const localMatch = customerHistory.find(c => normalizePhone(c.buyerPhone) === normPhone);
+      if (localMatch) return localMatch;
+      try {
+        const resp = await fetch(`${GAS_URL}?mode=lookupCustomer&phone=${encodeURIComponent(normPhone)}`);
+        const json = await resp.json();
+        if (json && json.status === 'ok' && json.customer && json.customer.buyerPhone) {
+          const cust = {
+            ...json.customer,
+            buyerPhone: normalizePhone(json.customer.buyerPhone),
+            defaultRecipientPhone: normalizePhone(json.customer.defaultRecipientPhone) || normalizePhone(json.customer.buyerPhone),
+            recipients: Array.isArray(json.customer.recipients) ? json.customer.recipients : []
+          };
+          // Store only this single matched customer in memory for current session
+          customerHistory = customerHistory.filter(x => normalizePhone(x.buyerPhone) !== cust.buyerPhone);
+          customerHistory.push(cust);
+          return cust;
+        }
+      } catch (err) {
+        console.error(err);
+      }
+      return null;
+    }
+
+    async function lookupCustomerByPhone() {
       const raw = document.getElementById('history-phone-input').value.trim();
       const norm = normalizePhone(raw);
       const statusEl = document.getElementById('history-lookup-status');
@@ -1278,7 +1303,11 @@
         showToast('⚠️ 請輸入完整的手機或家用電話號碼（例如 0912345678 或 037932298）');
         return;
       }
-      const match = customerHistory.find(c => normalizePhone(c.buyerPhone) === norm);
+      if (statusEl) {
+        statusEl.textContent = '查詢歷史資料中...';
+        statusEl.className = 'text-[11px] text-blue-700 font-bold';
+      }
+      const match = await querySingleCustomerFromCloud(norm);
       if (match) {
         applyCustomerHistory(match.buyerPhone, false);
         if (statusEl) {
@@ -1441,7 +1470,7 @@
       });
 
       customerHistory = Array.from(map.values());
-      localStorage.setItem(STORAGE_CUSTOMERS_KEY, JSON.stringify(customerHistory));
+      // PII kept in memory only; synced via Google Sheets
       renderCustomerHistoryDropdown();
       renderAdminCustomers();
     }
@@ -1529,7 +1558,7 @@
         customerHistory.unshift(customerProfile);
       }
 
-      localStorage.setItem(STORAGE_CUSTOMERS_KEY, JSON.stringify(customerHistory));
+      // PII kept in memory only; synced via Google Sheets
       renderAdminCustomers();
 
       try {
@@ -1690,7 +1719,7 @@
       } else {
         customerHistory.unshift(customerProfile);
       }
-      localStorage.setItem(STORAGE_CUSTOMERS_KEY, JSON.stringify(customerHistory));
+      // PII kept in memory only; synced via Google Sheets
       rebuildCustomerHistoryFromOrders();
 
       // Sync each order + updated customer history to Google Sheets
@@ -1814,6 +1843,33 @@
     }
 
     // ==================== 8. CUSTOMER TRACKING ====================
+    function maskName(name) {
+      const s = String(name || '').trim();
+      if (!s) return '***';
+      if (s.length === 1) return s;
+      if (s.length === 2) return s[0] + '○';
+      return s[0] + '○'.repeat(s.length - 2) + s[s.length - 1];
+    }
+
+    function maskPhone(phone) {
+      const d = normalizePhone(phone);
+      if (!d) return '***';
+      if (d.length <= 4) return d[0] + '***';
+      const head = d.slice(0, 4);
+      const tail = d.slice(-3);
+      return `${head}***${tail}`;
+    }
+
+    function maskAddress(addr, isPickup = false) {
+      if (isPickup) return '苗栗縣獅潭鄉新店村（果園自取）';
+      const s = String(addr || '').trim();
+      if (!s) return '***';
+      // Show up to 鄉/鎮/市/區 if present, mask the rest
+      const m = s.match(/^(.+?[縣市].+?[鄉鎮市區])/);
+      if (m) return m[1] + ' ***（個資已遮罩）';
+      return s.slice(0, Math.min(6, s.length)) + '***（個資已遮罩）';
+    }
+
     function searchCustomerOrders() {
       const rawQ = document.getElementById('track-query').value.trim().toLowerCase();
       const digitsQ = rawQ.replace(/\D/g, '').replace(/^0+/, '');
@@ -1876,16 +1932,16 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span class="text-xs font-mono text-stone-400">${o.orderId}</span>
-                <h3 class="text-base font-black text-[#4A321F]">${o.buyerName} 訂購 → 收件：${o.recipientName}</h3>
+                <h3 class="text-base font-black text-[#4A321F]">${escapeHtml(maskName(o.buyerName))} 訂購 → 收件：${escapeHtml(maskName(o.recipientName))}</h3>
               </div>
               ${badgeHtml}
             </div>
             <div class="text-xs text-stone-600 space-y-1 pt-2 border-t border-stone-100">
-              <p><strong>訂購內容：</strong>${o.itemsText}（共 ${o.totalBoxes} 箱 ／ NT$ ${Number(o.totalAmount).toLocaleString()}）</p>
-              <p><strong>配送方式：</strong>${o.deliveryMethod} → ${o.recipientName}（${o.recipientPhone}）</p>
-              <p><strong>送達地址：</strong>${o.zipCode ? `[${o.zipCode}] ` : ''}${o.address}</p>
-              ${o.note ? `<p><strong>備註：</strong>${o.note}</p>` : ''}
-              <p class="text-stone-400">下單時間：${o.orderTime}</p>
+              <p><strong>訂購內容：</strong>${escapeHtml(o.itemsText)}（共 ${o.totalBoxes} 箱 ／ NT$ ${Number(o.totalAmount).toLocaleString()}）</p>
+              <p><strong>配送方式：</strong>${escapeHtml(o.deliveryMethod)} → ${escapeHtml(maskName(o.recipientName))}（${escapeHtml(maskPhone(o.recipientPhone))}）</p>
+              <p><strong>送達地址：</strong>${o.zipCode ? `[${escapeHtml(o.zipCode)}] ` : ''}${escapeHtml(maskAddress(o.address, o.deliveryMethod === '苗栗獅潭果園自取'))}</p>
+              ${o.note ? `<p><strong>備註：</strong>${escapeHtml(o.note)}</p>` : ''}
+              <p class="text-stone-400">下單時間：${escapeHtml(o.orderTime)}</p>
             </div>
             ${actionBarHtml}
           </div>
@@ -2150,14 +2206,48 @@
 
 
     // ==================== 9. ADMIN DASHBOARD ====================
-    function loginAdmin() {
+    let adminAuthPassword = '';
+
+    async function loginAdmin() {
       const pw = document.getElementById('admin-password').value.trim();
-      if (pw === '932298') {
-        document.getElementById('admin-login-box').classList.add('hidden');
-        document.getElementById('admin-dashboard').classList.remove('hidden');
-        syncFromCloud(false);
-      } else {
+      if (!pw) {
+        showToast('⚠️ 請輸入管理密碼');
+        return;
+      }
+      showToast('正在驗證管理密碼...');
+      try {
+        // Send password to GAS for server-side verification & full admin data fetch
+        const resp = await fetch(`${GAS_URL}?mode=admin&pw=${encodeURIComponent(pw)}`);
+        const json = await resp.json();
+        if (json && json.status === 'ok' && json.adminVerified === true) {
+          adminAuthPassword = pw;
+          if (Array.isArray(json.orders)) {
+            orders = json.orders.map(o => ({
+              ...o,
+              buyerPhone: normalizePhone(o.buyerPhone) || String(o.buyerPhone || ''),
+              recipientPhone: normalizePhone(o.recipientPhone) || String(o.recipientPhone || '')
+            })).reverse();
+          }
+          if (Array.isArray(json.customers)) {
+            customerHistory = json.customers.map(c => ({
+              ...c,
+              buyerPhone: normalizePhone(c.buyerPhone) || String(c.buyerPhone || ''),
+              defaultRecipientPhone: normalizePhone(c.defaultRecipientPhone) || normalizePhone(c.buyerPhone) || '',
+              note: c.note || '',
+              recipients: Array.isArray(c.recipients) ? c.recipients : []
+            }));
+          }
+          document.getElementById('admin-login-box').classList.add('hidden');
+          document.getElementById('admin-dashboard').classList.remove('hidden');
+          renderAdminCustomers();
+          renderAdminOrders();
+          showToast('✅ 已通過後端密碼驗證並載入完整後台資料');
+          return;
+        }
         showToast('❌ 密碼錯誤');
+      } catch (err) {
+        console.error(err);
+        showToast('⚠️ 密碼驗證連線失敗，請確認 Apps Script 已更新並部署');
       }
     }
 
@@ -2267,7 +2357,7 @@
         customerHistory.unshift(updatedCustomer);
       }
 
-      localStorage.setItem(STORAGE_CUSTOMERS_KEY, JSON.stringify(customerHistory));
+      // PII kept in memory only; synced via Google Sheets
       renderAdminCustomers();
       closeCustomerEditor();
 
