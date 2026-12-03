@@ -131,7 +131,7 @@
         <div class="lg:col-span-6 space-y-4">
 
           <!-- Step 2: Buyer Info & Historical Customer Quick-Fill -->
-          <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10 space-y-3.5">
+          <div id="step2-buyer-card" class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10 space-y-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="text-lg font-black text-[#4A321F]">2. 訂購人與預設寄送資訊</h2>
               <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">支援老客戶快速帶入</span>
@@ -171,6 +171,13 @@
                 <input type="tel" id="buyer-phone" required placeholder="例：0912345678 或 037932298" oninput="onBuyerPhoneInput(this.value)"
                   class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
               </div>
+            </div>
+            <div id="buyer-welcome-banner" class="hidden flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-xs text-emerald-900">
+              <span id="buyer-welcome-text" class="font-bold">👋 歡迎回來！偵測到您的常用地址資料</span>
+              <button type="button" id="buyer-welcome-apply-btn"
+                class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-black text-[11px] shrink-0">
+                一鍵帶入常用地址
+              </button>
             </div>
 
             <!-- Default Delivery Method -->
@@ -307,14 +314,14 @@
         <p class="text-xs text-stone-500 mb-4">請輸入<strong>完整電話號碼</strong>（手機或家用市話皆可）查詢有遮罩的訂單明細；若需<strong>修改</strong>或<strong>刪除</strong>訂單，請再輸入對應的<strong>訂單編號</strong>進行核對。</p>
 
         <p class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3">
-          💡 輸入「<strong>電話號碼</strong>」（手機或市話皆可）即可查詢有遮罩的訂單；如需「<strong>修改</strong>」或「<strong>刪除</strong>」未出貨訂單，請再填寫「<strong>訂單編號</strong>」核對後操作。
+          💡 輸入「<strong>查詢電話號碼</strong>」（手機或市話皆可）即可查詢有遮罩的訂單；如需「<strong>修改</strong>」或「<strong>刪除</strong>」未出貨訂單，請再輸入該筆的「<strong>收件人電話</strong>」核對後操作（免抄寫長單號）。
         </p>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
           <input type="text" id="track-query" placeholder="請輸入完整電話號碼（例：0912345678 或 037932298）"
             onkeydown="if(event.key==='Enter') searchCustomerOrders()"
             class="px-4 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
-          <input type="text" id="track-order-id" placeholder="如需修改／刪除，請再輸入訂單編號（例：ORD-20261203-123）"
+          <input type="text" id="track-recipient-phone" placeholder="如需修改／刪除，請再輸入收件人電話（例：0912345678）"
             onkeydown="if(event.key==='Enter') searchCustomerOrders()"
             class="px-4 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
         </div>
@@ -549,6 +556,18 @@
 
   </main>
 
+  <!-- Mobile Sticky Bottom Checkout Bar -->
+  <div id="mobile-checkout-bar" class="hidden lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#3A2516] text-white px-4 py-3 shadow-2xl border-t border-[#D4AF37]/40 flex items-center justify-between gap-3">
+    <div>
+      <p id="mobile-bar-summary" class="text-xs text-amber-200 font-bold">已選 0 箱</p>
+      <p id="mobile-bar-amount" class="text-base font-black text-[#F3D878]">NT$ 0</p>
+    </div>
+    <button type="button" onclick="scrollToCheckoutStep()"
+      class="px-4 py-2.5 rounded-xl citrus-orange text-white font-black text-xs shadow-md shrink-0">
+      下一步：填寫寄送資料 ↓
+    </button>
+  </div>
+
   <!-- Order Success Modal -->
   <div id="success-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
@@ -559,13 +578,20 @@
       </div>
       <div id="modal-order-summary" class="bg-amber-50/80 border border-amber-200 rounded-xl p-4 text-xs space-y-2 text-stone-700 max-h-72 overflow-y-auto">
       </div>
-      <div class="flex gap-2">
-        <button onclick="closeSuccessModal(); switchTab('track');" class="flex-1 py-2.5 rounded-xl bg-amber-100 text-amber-900 font-bold text-sm">
-          前往查詢出貨狀態
+      <div class="space-y-2">
+        <button type="button" onclick="copyLastOrderReceipt()"
+          class="w-full py-2.5 rounded-xl bg-[#06C755] hover:bg-[#05b04b] text-white font-black text-sm shadow-sm transition flex items-center justify-center gap-1.5">
+          <span>💬</span> 複製訂單資訊（傳到自己的 LINE 保存）
         </button>
-        <button onclick="closeSuccessModal()" class="flex-1 py-2.5 rounded-xl citrus-orange text-white font-bold text-sm">
-          完成
-        </button>
+        <p class="text-[11px] text-center text-stone-500">📸 建議截圖或複製上方資訊保存；日後輸入訂購電話與收件人電話即可修改未出貨訂單。</p>
+        <div class="flex gap-2">
+          <button onclick="closeSuccessModal(); switchTab('track');" class="flex-1 py-2.5 rounded-xl bg-amber-100 text-amber-900 font-bold text-sm">
+            前往查詢出貨狀態
+          </button>
+          <button onclick="closeSuccessModal()" class="flex-1 py-2.5 rounded-xl citrus-orange text-white font-bold text-sm">
+            完成
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -916,6 +942,77 @@
       }
     }
 
+    function parseSmartRecipientText(raw) {
+      const text = String(raw || '').trim();
+      if (!text) return null;
+      // Extract phone (mobile 09xxxxxxxx or landline 0x-xxxxxxx / 0xxxxxxxx)
+      let extractedPhone = '';
+      const phoneMatch = text.match(/(?:09\d{2}[-\s]?\d{3}[-\s]?\d{3}|0[2-8][-\s]?\d{6,8})/);
+      if (phoneMatch) {
+        extractedPhone = normalizePhone(phoneMatch[0]);
+      }
+      // Extract 3-digit or 5-digit zip if present at start or before county
+      let extractedZip = '';
+      const zipMatch = text.match(/(?:^|\s|\[|\()(\d{3})(?:\d{2})?(?=[\s\]\)]?[\u4e00-\u9fa5])/);
+      if (zipMatch) {
+        extractedZip = zipMatch[1];
+      }
+      // Remove phone and zip from text to isolate address and recipient name
+      let remainder = text;
+      if (phoneMatch) remainder = remainder.replace(phoneMatch[0], ' ');
+      if (zipMatch) remainder = remainder.replace(zipMatch[0], ' ');
+      remainder = remainder.replace(/[\[\]()（）,，、]/g, ' ').replace(/\s+/g, ' ').trim();
+
+      // Find address portion (starts at city/county or district)
+      const normRem = remainder.replace(/台/g, '臺');
+      let extractedAddr = '';
+      let extractedName = '';
+      let matchedCity = '';
+      for (const city of Object.keys(TW_ZIP)) {
+        const idx = normRem.indexOf(city);
+        if (idx >= 0) {
+          matchedCity = city;
+          const before = remainder.slice(0, idx).trim();
+          const fromCity = remainder.slice(idx).trim();
+          // Split fromCity by space if name is appended at the end (e.g., "苗栗縣獅潭鄉... 王小明")
+          const parts = fromCity.split(' ');
+          if (parts.length > 1 && !before) {
+            extractedAddr = parts[0];
+            extractedName = parts.slice(1).join(' ').trim();
+          } else {
+            extractedAddr = fromCity;
+            extractedName = before;
+          }
+          break;
+        }
+      }
+      if (!extractedAddr) {
+        extractedAddr = remainder;
+      }
+      return {
+        name: extractedName.replace(/^(收件人|姓名|收)[:：\s]*/g, '').trim(),
+        phone: extractedPhone,
+        zip: extractedZip,
+        address: extractedAddr.replace(/^(地址|寄送地址)[:：\s]*/g, '').trim()
+      };
+    }
+
+    function smartPasteToItem(uid, rawText) {
+      const parsed = parseSmartRecipientText(rawText);
+      if (!parsed) return;
+      const item = cartItems.find(i => i.uid === uid);
+      if (!item) return;
+      if (parsed.name) item.recipientName = parsed.name;
+      if (parsed.phone) item.recipientPhone = parsed.phone;
+      if (parsed.zip) item.zipCode = parsed.zip;
+      if (parsed.address) {
+        item.street = parsed.address;
+        autoDetectZipFromTextForItem(item, parsed.address);
+      }
+      renderCart();
+      showToast('✨ 已自動拆解貼上的收件人、電話與地址！');
+    }
+
     function applyPastRecipientToItem(uid, encodedJson) {
       if (!encodedJson) return;
       const item = cartItems.find(i => i.uid === uid);
@@ -993,11 +1090,13 @@
       const pickupRow = document.getElementById('cart-pickup-row');
       const pickupSavedEl = document.getElementById('cart-pickup-saved');
 
+      const mobileBar = document.getElementById('mobile-checkout-bar');
       if (cartItems.length === 0) {
         listEl.innerHTML = `<div class="text-center py-6 text-stone-400 text-sm border border-dashed border-stone-200 rounded-xl">尚未選擇任何柑橘，請從左側點選「+ 加入」新增獨立項目</div>`;
         boxesEl.textContent = '共 0 箱';
         amountEl.textContent = 'NT$ 0';
         breakdownEl.classList.add('hidden');
+        if (mobileBar) mobileBar.classList.add('hidden');
         return;
       }
 
@@ -1020,8 +1119,10 @@
 
         const weightBtns = BOX_WEIGHTS.map(w => {
           const active = w.weight === item.weight;
+          const unitPrice = Math.round(item.pricePerJin * w.weight);
+          const discountTag = w.weight === 20 ? '・省運$50' : (w.weight === 25 ? '・省運$100' : '');
           return `<button type="button" onclick="updateCartItemField('${item.uid}', 'weight', ${w.weight})"
-            class="px-2 py-0.5 rounded text-[11px] font-bold border transition ${active ? 'bg-[#4A321F] text-[#F3D878] border-[#4A321F]' : 'bg-white text-stone-600 border-stone-300 hover:bg-amber-100'}">${w.weight}斤</button>`;
+            class="px-2 py-1 rounded text-[11px] font-bold border transition ${active ? 'bg-[#4A321F] text-[#F3D878] border-[#4A321F]' : 'bg-white text-stone-600 border-stone-300 hover:bg-amber-100'}">${w.weight}斤 $${unitPrice}${discountTag}</button>`;
         }).join('');
 
         // Destination mode selector buttons
@@ -1070,6 +1171,9 @@
           customDestHtml = `
             <div class="bg-white border border-orange-200 rounded-xl p-2.5 space-y-2">
               ${pastRecSelect}
+              <input type="text" placeholder="📋 貼上 LINE 整段收件資訊（自動拆解姓名/電話/縣市區號/地址）"
+                onchange="if(this.value.trim()){ smartPasteToItem('${item.uid}', this.value); this.value=''; }"
+                class="w-full px-2.5 py-1.5 text-[11px] border border-dashed border-amber-400 rounded-lg bg-amber-50/50 text-stone-700 focus:outline-none focus:ring-1 focus:ring-amber-500">
               <div class="grid grid-cols-2 gap-1.5">
                 <input type="text" required value="${escapeHtml(item.recipientName)}" placeholder="收件單位 / 姓名 *"
                   onchange="updateCartItemField('${item.uid}', 'recipientName', this.value)"
@@ -1157,6 +1261,25 @@
 
       boxesEl.textContent = `共 ${totalBoxes} 箱（${cartItems.length} 件）`;
       amountEl.textContent = `NT$ ${totalAmount.toLocaleString()}`;
+      if (mobileBar) {
+        const isOrderTabActive = !document.getElementById('view-order').classList.contains('hidden');
+        mobileBar.classList.toggle('hidden', !isOrderTabActive);
+        const mSum = document.getElementById('mobile-bar-summary');
+        const mAmt = document.getElementById('mobile-bar-amount');
+        if (mSum) mSum.textContent = `已選 ${totalBoxes} 箱（${cartItems.length} 件）`;
+        if (mAmt) mAmt.textContent = `預估 NT$ ${totalAmount.toLocaleString()}`;
+      }
+    }
+
+    function scrollToCheckoutStep() {
+      const buyerName = document.getElementById('buyer-name')?.value.trim();
+      const buyerPhone = document.getElementById('buyer-phone')?.value.trim();
+      const targetEl = (!buyerName || !buyerPhone)
+        ? document.getElementById('step2-buyer-card')
+        : document.getElementById('order-form');
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
 
     function escapeHtml(str) {
@@ -1333,7 +1456,8 @@
       }
     }
 
-    function onBuyerPhoneInput(val) {
+    let _lastSilentCheckedPhone = '';
+    async function onBuyerPhoneInput(val) {
       const cleanVal = String(val || '').replace(/-/g, '').trim();
       const inputEl = document.getElementById('buyer-phone');
       if (inputEl && inputEl.value !== cleanVal) {
@@ -1341,13 +1465,28 @@
       }
       syncSameAsBuyer();
       const norm = normalizePhone(cleanVal);
-      if (norm.length >= 8) {
-        const match = customerHistory.find(c => normalizePhone(c.buyerPhone) === norm);
-        if (match) {
-          const histInput = document.getElementById('history-phone-input');
-          if (histInput && !histInput.value) histInput.value = norm;
-          applyCustomerHistory(match.buyerPhone, false);
+      const banner = document.getElementById('buyer-welcome-banner');
+      if (!isValidAnyPhone(norm)) {
+        if (banner) banner.classList.add('hidden');
+        return;
+      }
+      if (_lastSilentCheckedPhone === norm) return;
+      _lastSilentCheckedPhone = norm;
+
+      const match = await querySingleCustomerFromCloud(norm);
+      if (match && banner) {
+        const textEl = document.getElementById('buyer-welcome-text');
+        const btnEl = document.getElementById('buyer-welcome-apply-btn');
+        if (textEl) textEl.textContent = `👋 歡迎回來，${maskName(match.buyerName)}！偵測到您的歷史常用地址`;
+        if (btnEl) {
+          btnEl.onclick = () => {
+            applyCustomerHistory(match.buyerPhone, false);
+            banner.classList.add('hidden');
+          };
         }
+        banner.classList.remove('hidden');
+      } else if (banner) {
+        banner.classList.add('hidden');
       }
     }
 
@@ -1766,6 +1905,15 @@
           `).join('')}
         </div>
       `;
+      const pageUrl = window.location.href.split('?')[0];
+      window._lastOrderReceiptText = [
+        '【橘子王．苗栗獅潭鮮果預訂憑證】',
+        `訂購人：${buyerName}（${buyerPhone}）`,
+        `合計：${resolvedOrders.length} 筆寄件 / 共 ${grandBoxes} 箱 / 預估 NT$ ${grandTotal.toLocaleString()}`,
+        ...resolvedOrders.map((o, i) => `#${i + 1} 單號 ${o.orderId}｜${o.itemsText}｜收件：${o.recipientName}（${o.recipientPhone}）`),
+        `查詢／修改網址：${pageUrl}`
+      ].join('\n');
+
       document.getElementById('success-modal').classList.remove('hidden');
       document.getElementById('track-query').value = buyerPhone;
 
@@ -1773,6 +1921,13 @@
       renderVarietyCards();
       renderCart();
       document.getElementById('order-note').value = '';
+    }
+
+    function copyLastOrderReceipt() {
+      if (!window._lastOrderReceiptText) return;
+      navigator.clipboard.writeText(window._lastOrderReceiptText).then(() => {
+        showToast('💬 已複製訂單憑證！可貼到自己的 LINE 保存');
+      });
     }
 
     function closeSuccessModal() {
@@ -1867,7 +2022,7 @@
 
     async function searchCustomerOrders(forceFetch = false) {
       const rawPhone = (document.getElementById('track-query')?.value || '').trim();
-      const rawOrderId = (document.getElementById('track-order-id')?.value || '').trim().toLowerCase();
+      const rawRecPhone = (document.getElementById('track-recipient-phone')?.value || '').trim();
       const container = document.getElementById('track-results');
 
       if (!rawPhone) {
@@ -1879,17 +2034,18 @@
       if (!isValidAnyPhone(normQueryPhone)) {
         container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-rose-700 bg-rose-50/40 border border-rose-200 space-y-1">
           <p class="font-black">⚠️ 請輸入完整的電話號碼（手機 10 碼或含區碼市話全碼，例如：0912345678 或 037932298）</p>
-          <p class="text-xs text-stone-600">查詢出貨進度請先輸入完整電話號碼；如需修改或刪除訂單，請再輸入對應的訂單編號。</p>
+          <p class="text-xs text-stone-600">查詢出貨進度請先輸入完整電話號碼；如需修改或刪除訂單，請再輸入對應的收件人電話。</p>
         </div>`;
         return;
       }
 
-      const hasOrderIdInput = rawOrderId.length > 0;
-      const isOrderIdValid = hasOrderIdInput ? /^ord-\d{8}-\d+(?:-\d+)?$/i.test(rawOrderId) : false;
-      if (hasOrderIdInput && !isOrderIdValid) {
+      const hasRecPhoneInput = rawRecPhone.length > 0;
+      const normRecPhone = hasRecPhoneInput ? normalizePhone(rawRecPhone) : '';
+      const isRecPhoneValid = hasRecPhoneInput ? isValidAnyPhone(normRecPhone) : false;
+      if (hasRecPhoneInput && !isRecPhoneValid) {
         container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-rose-700 bg-rose-50/40 border border-rose-200 space-y-1">
-          <p class="font-black">⚠️ 訂單編號格式不正確</p>
-          <p class="text-xs text-stone-600">請輸入完整訂單編號（例如：ORD-20261203-123），或先清空訂單編號僅以手機查詢。</p>
+          <p class="font-black">⚠️ 收件人電話格式不正確</p>
+          <p class="text-xs text-stone-600">請輸入完整的收件人電話（手機 10 碼或含區碼市話全碼），或先清空收件人電話僅以查詢電話查詢。</p>
         </div>`;
         return;
       }
@@ -1897,7 +2053,7 @@
       let serverTrackResults = null;
       try {
         const params = new URLSearchParams({ mode: 'track', phone: normQueryPhone });
-        if (isOrderIdValid) params.set('orderId', rawOrderId.toUpperCase());
+        if (isRecPhoneValid) params.set('recipientPhone', normRecPhone);
         const resp = await fetch(`${GAS_URL}?${params.toString()}`);
         const json = await resp.json();
         if (json && json.status === 'unauthorized') {
@@ -1930,18 +2086,10 @@
 
       const matched = serverTrackResults !== null
         ? serverTrackResults
-        : orders.filter(o => {
-            const phoneMatch = o.matchedQueryPhone === normQueryPhone ||
-              (!o.masked && (normalizePhone(o.buyerPhone) === normQueryPhone || normalizePhone(o.recipientPhone) === normQueryPhone));
-            if (!phoneMatch) return false;
-            if (isOrderIdValid) {
-              return String(o.orderId || '').trim().toLowerCase() === rawOrderId;
-            }
-            return true;
-          });
+        : orders.filter(o => o.matchedQueryPhone === normQueryPhone);
 
       if (matched.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200">查無符合「${escapeHtml(rawPhone)}」${isOrderIdValid ? `（單號：${escapeHtml(rawOrderId.toUpperCase())}）` : ''}的預訂紀錄，請確認輸入內容是否正確。</div>`;
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200">查無符合「${escapeHtml(rawPhone)}」的預訂紀錄，請確認輸入內容是否正確。</div>`;
         return;
       }
 
@@ -1956,16 +2104,19 @@
             : `<span class="px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-black">⏳ 鮮果排單採收中（待出貨）</span>`
           );
 
-        const orderIdMatchedForThisCard = isOrderIdValid && String(o.orderId || '').trim().toLowerCase() === rawOrderId;
+        const recPhoneVerifiedForThisCard = Boolean(isRecPhoneValid && o.recipientVerified === true);
 
         let actionBarHtml = '';
         if (isShipped) {
-          actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-emerald-200/70 flex items-center justify-between gap-2">
-               <span class="text-[11px] text-emerald-800 font-bold">🔒 園主已確認出貨，此訂單已鎖定無法修改或刪除。如需協助請聯繫園主 0963-678-217。</span>
+          actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-emerald-200/70 flex flex-wrap items-center justify-between gap-2">
+               <span class="text-[11px] text-emerald-800 font-bold">🔒 園主已確認出貨，此訂單已鎖定無法修改或刪除。</span>
+               <a href="tel:0963678217" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black shrink-0">
+                 📞 聯繫園主 0963-678-217
+               </a>
              </div>`;
-        } else if (orderIdMatchedForThisCard) {
+        } else if (recPhoneVerifiedForThisCard) {
           actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-2">
-               <span class="text-[11px] text-emerald-800 font-bold">✅ 已核對電話與訂單編號（${escapeHtml(o.orderId)}），可修改或刪除此未出貨訂單。</span>
+               <span class="text-[11px] text-emerald-800 font-bold">✅ 已核對收件人電話，可修改或刪除此未出貨訂單。</span>
                <div class="flex items-center gap-2 shrink-0">
                  <button type="button" onclick="openCustomerOrderEditor('${escapeHtml(o.orderId)}')"
                    class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black transition">
@@ -1981,7 +2132,7 @@
              </div>`;
         } else {
           actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-amber-200/70 flex items-center justify-between gap-2">
-               <span class="text-[11px] text-stone-600">🔐 如需修改或刪除此訂單，請於上方「訂單編號」欄位輸入本筆單號（<code class="font-mono font-bold text-[#4A321F]">${escapeHtml(o.orderId)}</code>）後再按「立即查詢」。</span>
+               <span class="text-[11px] text-stone-600">🔐 如需修改或刪除此訂單，請於上方「收件人電話」欄位輸入本筆的收件人電話後再按「立即查詢」。</span>
              </div>`;
         }
 
@@ -2207,6 +2358,7 @@
       renderAdminOrders();
 
       const verifyPhone = normalizePhone((document.getElementById('track-query')?.value || '').trim()) || target.buyerPhone;
+      const verifyRecipientPhone = normalizePhone((document.getElementById('track-recipient-phone')?.value || '').trim()) || target.recipientPhone;
       try {
         updateSyncBanner('syncing');
         const resp = await fetch(GAS_URL, {
@@ -2215,6 +2367,7 @@
           body: JSON.stringify({
             action: 'updateOrder',
             verifyPhone: verifyPhone,
+            verifyRecipientPhone: verifyRecipientPhone,
             order: target
           })
         });
@@ -2245,6 +2398,7 @@
       }
 
       const verifyPhone = normalizePhone((document.getElementById('track-query')?.value || '').trim()) || target.buyerPhone;
+      const verifyRecipientPhone = normalizePhone((document.getElementById('track-recipient-phone')?.value || '').trim()) || target.recipientPhone;
       try {
         updateSyncBanner('syncing');
         const resp = await fetch(GAS_URL, {
@@ -2253,7 +2407,8 @@
           body: JSON.stringify({
             action: 'deleteOrder',
             orderId: orderId,
-            phone: verifyPhone
+            phone: verifyPhone,
+            recipientPhone: verifyRecipientPhone
           })
         });
         const json = await resp.json();
@@ -2717,8 +2872,11 @@
           btn.className = 'tab-btn px-3.5 py-2 rounded-lg text-sm font-bold transition text-amber-100 hover:bg-white/10';
         }
       });
+      const mobileBar = document.getElementById('mobile-checkout-bar');
+      if (mobileBar) {
+        mobileBar.classList.toggle('hidden', tab !== 'order' || cartItems.length === 0);
+      }
       if (tab === 'track') {
-        // Require explicit full phone/order ID query rather than dumping all orders
         const qVal = (document.getElementById('track-query')?.value || '').trim();
         if (qVal) searchCustomerOrders();
       }
