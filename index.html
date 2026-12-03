@@ -114,7 +114,7 @@
           <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10">
             <h2 class="text-lg font-black text-[#4A321F] mb-1">1. 點選加入柑橘</h2>
             <p class="text-xs text-stone-600 mb-3 leading-relaxed bg-amber-50/80 border border-amber-200/80 rounded-xl p-3">
-              💡 <strong>下單小撇步：</strong>想買<strong>多箱寄同一處</strong>，加入後直接調整右側「<strong>箱數</strong>」即可；若要<strong>寄送不同親友或同地址寄不同品項</strong>，按「<strong>+ 加入</strong>」新增項目後，可展開每筆獨立寄送設定（每箱可選 <strong>10斤 / 20斤 / 25斤裝</strong>，預設 10 斤裝）。<br/>
+              💡 <strong>下單小撇步：</strong>想買<strong>多箱寄同一處</strong>，加入後直接調整右側「<strong>箱數</strong>」即可；若同地址有 <strong>2 份 10 斤裝</strong>，可在清單開啟「<strong>📦 同地址併箱為 20 斤裝（運$150/箱）</strong>」省運費！若要<strong>寄送不同親友</strong>，按「<strong>+ 加入</strong>」新增項目後可展開獨立寄送。<br/>
               🚚 宅配運費：10斤 <strong>$100</strong>、20斤 <strong>$150</strong>、25斤 <strong>$200</strong> ｜ 🏡 <strong>獅潭果園自取免運費</strong>
             </p>
             <div id="variety-cards" class="space-y-3"></div>
@@ -251,6 +251,10 @@
                 </p>
               </div>
               <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button type="button" id="toggle-consolidate-20-btn" onclick="toggleConsolidate20Jin()"
+                  class="hidden px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-black transition">
+                  📦 併為20斤裝(運$150)
+                </button>
                 <button type="button" id="toggle-split-mode-btn" onclick="toggleSplitAddressMode()"
                   class="hidden px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 text-[#D35400] text-[11px] font-black transition">
                   🔀 分寄不同地址
@@ -783,6 +787,7 @@
     let orders = [];
     let customerHistory = [];
     let splitAddressExpanded = false;
+    let consolidate20JinSameDest = false;
     let adminAuthToken = '';
     let unlockedOrderIds = new Set();
 
@@ -1191,6 +1196,124 @@
       return (found && Array.isArray(found.recipients)) ? found.recipients : [];
     }
 
+    function getItemDestinationKey(item) {
+      const effectiveMode = (cartItems.length >= 2 && splitAddressExpanded) ? item.destMode : 'default';
+      if (effectiveMode === 'pickup' || (effectiveMode === 'default' && isDefaultSelfPickup())) {
+        return 'PICKUP';
+      }
+      if (effectiveMode === 'default') {
+        const rName = document.getElementById('default-recipient-name').value.trim() || document.getElementById('buyer-name').value.trim();
+        const rPhone = normalizePhone(document.getElementById('default-recipient-phone').value.trim()) || normalizePhone(document.getElementById('buyer-phone').value.trim());
+        const addr = composeFullAddress(
+          document.getElementById('default-city').value,
+          document.getElementById('default-district').value,
+          document.getElementById('default-address').value.trim()
+        );
+        return `SHIP|${rName}|${rPhone}|${addr}`;
+      }
+      const cAddr = composeFullAddress(item.city, item.district, item.street);
+      return `SHIP|${item.recipientName.trim()}|${normalizePhone(item.recipientPhone)}|${cAddr}`;
+    }
+
+    function getSameDestination10JinTotal() {
+      const countsByDest = new Map();
+      cartItems.forEach(item => {
+        if (item.weight === 10) {
+          const k = getItemDestinationKey(item);
+          countsByDest.set(k, (countsByDest.get(k) || 0) + item.qty);
+        }
+      });
+      let maxSame10Jin = 0;
+      countsByDest.forEach(v => {
+        if (v > maxSame10Jin) maxSame10Jin = v;
+      });
+      return maxSame10Jin;
+    }
+
+    function toggleConsolidate20Jin() {
+      consolidate20JinSameDest = !consolidate20JinSameDest;
+      renderCart();
+      showToast(consolidate20JinSameDest
+        ? '📦 已開啟：同地址每 2 份 10 斤裝打成 1 箱 20 斤裝（運費 $150/箱）'
+        : '已取消 20 斤併箱，恢復各別 10 斤裝計算');
+    }
+
+    function computeConsolidatedSummary() {
+      // 將同目的地的 10 斤裝每 2 份（共 20 斤）打包為 1 箱 20 斤裝（運費 $150/箱），奇數剩餘 1 份維持 10 斤裝（運費 $100）
+      const buckets = new Map();
+      const non10Items = [];
+
+      cartItems.forEach(item => {
+        if (item.weight === 10) {
+          const destKey = getItemDestinationKey(item);
+          const pricing = calcItemPricing(item);
+          if (!buckets.has(destKey)) {
+            buckets.set(destKey, {
+              destKey,
+              isPickup: pricing.isPickup,
+              units10: 0,
+              fruitSum: 0,
+              parts: []
+            });
+          }
+          const b = buckets.get(destKey);
+          b.units10 += item.qty;
+          b.fruitSum += pricing.fruitSubtotal;
+          b.parts.push(`${item.varietyName}(${item.size}-10斤)x${item.qty}`);
+        } else {
+          non10Items.push(item);
+        }
+      });
+
+      let consolidatedBoxes = 0;
+      let consolidatedFruit = 0;
+      let consolidatedShipping = 0;
+      let consolidatedTotal = 0;
+      const groupLines = [];
+
+      buckets.forEach(b => {
+        const pairs20 = Math.floor(b.units10 / 2);
+        const rem10 = b.units10 % 2;
+        const boxesHere = pairs20 + rem10;
+        const ship20 = b.isPickup ? 0 : pairs20 * 150;
+        const ship10 = b.isPickup ? 0 : rem10 * 100;
+        const groupShip = ship20 + ship10;
+        const groupTotal = b.fruitSum + groupShip;
+
+        consolidatedBoxes += boxesHere;
+        consolidatedFruit += b.fruitSum;
+        consolidatedShipping += groupShip;
+        consolidatedTotal += groupTotal;
+
+        const labelDest = b.isPickup ? '果園自取免運' : b.destKey.replace(/^SHIP\|/, '').replace(/\|/g, '・');
+        groupLines.push({
+          labelDest,
+          partsText: b.parts.join(' + '),
+          pairs20,
+          rem10,
+          boxesHere,
+          groupShip,
+          groupTotal
+        });
+      });
+
+      non10Items.forEach(item => {
+        const p = calcItemPricing(item);
+        consolidatedBoxes += item.qty;
+        consolidatedFruit += p.fruitSubtotal;
+        consolidatedShipping += p.shippingSubtotal;
+        consolidatedTotal += p.totalSubtotal;
+      });
+
+      return {
+        consolidatedBoxes,
+        consolidatedFruit,
+        consolidatedShipping,
+        consolidatedTotal,
+        groupLines
+      };
+    }
+
     function renderCart() {
       const listEl = document.getElementById('cart-list');
       const boxesEl = document.getElementById('cart-total-boxes');
@@ -1202,21 +1325,36 @@
       const pickupSavedEl = document.getElementById('cart-pickup-saved');
       const copyFirstBtn = document.getElementById('copy-first-dest-btn');
       const toggleSplitBtn = document.getElementById('toggle-split-mode-btn');
+      const toggleConsBtn = document.getElementById('toggle-consolidate-20-btn');
       const hintEl = document.getElementById('cart-mode-hint');
 
       const mobileBar = document.getElementById('mobile-checkout-bar');
       if (cartItems.length === 0) {
+        consolidate20JinSameDest = false;
         listEl.innerHTML = `<div class="text-center py-6 text-stone-400 text-sm border border-dashed border-stone-200 rounded-xl">尚未選擇任何柑橘，請從左側點選「+ 加入」新增項目</div>`;
         boxesEl.textContent = '共 0 箱';
         amountEl.textContent = 'NT$ 0';
         breakdownEl.classList.add('hidden');
         if (copyFirstBtn) copyFirstBtn.classList.add('hidden');
         if (toggleSplitBtn) toggleSplitBtn.classList.add('hidden');
+        if (toggleConsBtn) toggleConsBtn.classList.add('hidden');
         if (mobileBar) mobileBar.classList.add('hidden');
         return;
       }
 
       const hasMultiItems = cartItems.length >= 2;
+      const maxSame10 = getSameDestination10JinTotal();
+      const canOffer20Consolidate = maxSame10 >= 2 || consolidate20JinSameDest;
+
+      if (toggleConsBtn) {
+        toggleConsBtn.classList.toggle('hidden', !canOffer20Consolidate);
+        toggleConsBtn.textContent = consolidate20JinSameDest
+          ? '✓ 已併為20斤裝(運$150)'
+          : '📦 併為20斤裝(運$150)';
+        toggleConsBtn.className = consolidate20JinSameDest
+          ? 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black shadow-sm transition'
+          : 'px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-black transition';
+      }
       if (toggleSplitBtn) {
         toggleSplitBtn.classList.toggle('hidden', !hasMultiItems);
         toggleSplitBtn.textContent = splitAddressExpanded ? '✓ 合併寄送同地址' : '🔀 分寄不同地址';
@@ -1232,22 +1370,22 @@
           : '每箱可自由切換 10斤 / 20斤 / 25斤裝與箱數，預設寄送至上方收件地址。';
       }
 
-      let totalBoxes = 0;
-      let totalFruit = 0;
-      let totalShipping = 0;
-      let totalSavedShipping = 0;
-      let totalAmount = 0;
+      let rawBoxes = 0;
+      let rawFruit = 0;
+      let rawShipping = 0;
+      let rawSavedShipping = 0;
+      let rawAmount = 0;
 
       const defaultSummary = getDefaultAddressSummary();
       const pastRecipients = getCurrentBuyerPastRecipients();
 
       listEl.innerHTML = cartItems.map((item, idx) => {
         const pricing = calcItemPricing(item);
-        totalBoxes += item.qty;
-        totalFruit += pricing.fruitSubtotal;
-        totalShipping += pricing.shippingSubtotal;
-        totalSavedShipping += pricing.savedShipping;
-        totalAmount += pricing.totalSubtotal;
+        rawBoxes += item.qty;
+        rawFruit += pricing.fruitSubtotal;
+        rawShipping += pricing.shippingSubtotal;
+        rawSavedShipping += pricing.savedShipping;
+        rawAmount += pricing.totalSubtotal;
 
         const weightBtns = BOX_WEIGHTS.map(w => {
           const active = w.weight === item.weight;
@@ -1383,25 +1521,55 @@
         `;
       }).join('');
 
+      let displayBoxes = rawBoxes;
+      let displayFruit = rawFruit;
+      let displayShipping = rawShipping;
+      let displaySavedShipping = rawSavedShipping;
+      let displayAmount = rawAmount;
+      let consolidateBannerHtml = '';
+
+      if (consolidate20JinSameDest && maxSame10 >= 2) {
+        const cons = computeConsolidatedSummary();
+        displayBoxes = cons.consolidatedBoxes;
+        displayFruit = cons.consolidatedFruit;
+        displayShipping = cons.consolidatedShipping;
+        displayAmount = cons.consolidatedTotal;
+        const savedByCons = Math.max(0, (rawFruit + rawShipping) - displayAmount);
+        displaySavedShipping += savedByCons;
+
+        consolidateBannerHtml = `
+          <div class="bg-emerald-50/90 border border-emerald-300 rounded-xl p-2.5 text-[11px] text-emerald-950 space-y-1">
+            <p class="font-black text-emerald-800">📦 同地址 10 斤裝已啟用 20 斤併箱（20 斤箱運費 $150/箱）</p>
+            ${cons.groupLines.map(g => `
+              <p class="leading-relaxed">• <strong>${escapeHtml(g.labelDest)}</strong>：${escapeHtml(g.partsText)} → 打成 <strong>${g.pairs20} 箱 20 斤裝</strong>${g.rem10 > 0 ? `＋ <strong>${g.rem10} 箱 10 斤裝</strong>` : ''}（共 ${g.boxesHere} 箱，運費 NT$ ${g.groupShip.toLocaleString()}，小計 NT$ ${g.groupTotal.toLocaleString()}）</p>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      if (consolidateBannerHtml) {
+        listEl.innerHTML += consolidateBannerHtml;
+      }
+
       breakdownEl.classList.remove('hidden');
-      fruitSubEl.textContent = `NT$ ${totalFruit.toLocaleString()}`;
-      shippingTotalEl.textContent = `+ NT$ ${totalShipping.toLocaleString()}`;
-      if (totalSavedShipping > 0) {
+      fruitSubEl.textContent = `NT$ ${displayFruit.toLocaleString()}`;
+      shippingTotalEl.textContent = `+ NT$ ${displayShipping.toLocaleString()}`;
+      if (displaySavedShipping > 0) {
         pickupRow.classList.remove('hidden');
-        pickupSavedEl.textContent = `省 NT$ ${totalSavedShipping.toLocaleString()}`;
+        pickupSavedEl.textContent = `省 NT$ ${displaySavedShipping.toLocaleString()}`;
       } else {
         pickupRow.classList.add('hidden');
       }
 
-      boxesEl.textContent = `共 ${totalBoxes} 箱（${cartItems.length} 筆）`;
-      amountEl.textContent = `NT$ ${totalAmount.toLocaleString()}`;
+      boxesEl.textContent = `共 ${displayBoxes} 箱（${cartItems.length} 筆）`;
+      amountEl.textContent = `NT$ ${displayAmount.toLocaleString()}`;
       if (mobileBar) {
         const isOrderTabActive = !document.getElementById('view-order').classList.contains('hidden');
         mobileBar.classList.toggle('hidden', !isOrderTabActive);
         const mSum = document.getElementById('mobile-bar-summary');
         const mAmt = document.getElementById('mobile-bar-amount');
-        if (mSum) mSum.textContent = `已選 ${totalBoxes} 箱・點此填收件資料`;
-        if (mAmt) mAmt.textContent = `預估 NT$ ${totalAmount.toLocaleString()}`;
+        if (mSum) mSum.textContent = `已選 ${displayBoxes} 箱・點此填收件資料`;
+        if (mAmt) mAmt.textContent = `預估 NT$ ${displayAmount.toLocaleString()}`;
       }
     }
 
@@ -1806,6 +1974,7 @@
       const nowStr = formatNow();
       const orderNote = document.getElementById('order-note').value.trim();
 
+      const itemMetaList = [];
       for (let idx = 0; idx < cartItems.length; idx++) {
         const item = cartItems[idx];
         const pricing = calcItemPricing(item);
@@ -1840,23 +2009,150 @@
           address = cAddr.trim();
         }
 
-        const suffix = cartItems.length > 1 ? String(idx + 1) : '';
-        resolvedOrders.push({
-          orderId: generateOrderId(suffix),
-          orderTime: nowStr,
-          buyerName,
-          buyerPhone,
+        const destKey = deliveryMethod === '苗栗獅潭果園自取'
+          ? 'PICKUP'
+          : `SHIP|${recipientName}|${recipientPhone}|${address}`;
+
+        itemMetaList.push({
+          idx,
+          item,
+          pricing,
           deliveryMethod,
           recipientName,
           recipientPhone,
           zipCode,
           address,
-          itemsText: `${item.varietyName}(${item.size}-${item.weight}斤裝)x${item.qty}`,
-          totalBoxes: item.qty,
-          totalAmount: pricing.totalSubtotal,
-          note: orderNote,
-          status: '待出貨',
-          shippedTime: ''
+          destKey
+        });
+      }
+
+      const maxSame10ForSubmit = getSameDestination10JinTotal();
+      if (consolidate20JinSameDest && maxSame10ForSubmit >= 2) {
+        const groupedByDest = new Map();
+        itemMetaList.forEach(m => {
+          if (!groupedByDest.has(m.destKey)) {
+            groupedByDest.set(m.destKey, []);
+          }
+          groupedByDest.get(m.destKey).push(m);
+        });
+
+        let orderSeq = 0;
+        groupedByDest.forEach(groupList => {
+          const firstM = groupList[0];
+          const isPickup = firstM.deliveryMethod === '苗栗獅潭果園自取';
+          const units10 = [];
+          const otherMs = [];
+
+          groupList.forEach(m => {
+            if (m.item.weight === 10) {
+              for (let q = 0; q < m.item.qty; q++) {
+                units10.push({
+                  label: `${m.item.varietyName}(${m.item.size})`,
+                  fruitPrice: Math.round(m.item.pricePerJin * 10)
+                });
+              }
+            } else {
+              otherMs.push(m);
+            }
+          });
+
+          const pairs20Count = Math.floor(units10.length / 2);
+          const rem10Count = units10.length % 2;
+
+          if (pairs20Count > 0) {
+            const pairLabels = [];
+            let pairFruitSum = 0;
+            for (let p = 0; p < pairs20Count; p++) {
+              const uA = units10[p * 2];
+              const uB = units10[p * 2 + 1];
+              pairFruitSum += (uA.fruitPrice + uB.fruitPrice);
+              pairLabels.push(`${uA.label}+${uB.label}`);
+            }
+            const ship20Total = isPickup ? 0 : pairs20Count * 150;
+            orderSeq++;
+            resolvedOrders.push({
+              orderId: generateOrderId(String(orderSeq)),
+              orderTime: nowStr,
+              buyerName,
+              buyerPhone,
+              deliveryMethod: firstM.deliveryMethod,
+              recipientName: firstM.recipientName,
+              recipientPhone: firstM.recipientPhone,
+              zipCode: firstM.zipCode,
+              address: firstM.address,
+              itemsText: `併箱20斤裝[${pairLabels.join(' / ')}]x${pairs20Count}`,
+              totalBoxes: pairs20Count,
+              totalAmount: pairFruitSum + ship20Total,
+              note: orderNote ? `${orderNote}（同地址10斤併箱20斤裝，運$150/箱）` : '同地址10斤併箱20斤裝（運$150/箱）',
+              status: '待出貨',
+              shippedTime: ''
+            });
+          }
+
+          if (rem10Count > 0) {
+            const remUnit = units10[units10.length - 1];
+            const ship10Total = isPickup ? 0 : 100;
+            orderSeq++;
+            resolvedOrders.push({
+              orderId: generateOrderId(String(orderSeq)),
+              orderTime: nowStr,
+              buyerName,
+              buyerPhone,
+              deliveryMethod: firstM.deliveryMethod,
+              recipientName: firstM.recipientName,
+              recipientPhone: firstM.recipientPhone,
+              zipCode: firstM.zipCode,
+              address: firstM.address,
+              itemsText: `${remUnit.label}-10斤裝x1`,
+              totalBoxes: 1,
+              totalAmount: remUnit.fruitPrice + ship10Total,
+              note: orderNote,
+              status: '待出貨',
+              shippedTime: ''
+            });
+          }
+
+          otherMs.forEach(m => {
+            orderSeq++;
+            resolvedOrders.push({
+              orderId: generateOrderId(String(orderSeq)),
+              orderTime: nowStr,
+              buyerName,
+              buyerPhone,
+              deliveryMethod: m.deliveryMethod,
+              recipientName: m.recipientName,
+              recipientPhone: m.recipientPhone,
+              zipCode: m.zipCode,
+              address: m.address,
+              itemsText: `${m.item.varietyName}(${m.item.size}-${m.item.weight}斤裝)x${m.item.qty}`,
+              totalBoxes: m.item.qty,
+              totalAmount: m.pricing.totalSubtotal,
+              note: orderNote,
+              status: '待出貨',
+              shippedTime: ''
+            });
+          });
+        });
+      } else {
+        itemMetaList.forEach(m => {
+          const suffix = itemMetaList.length > 1 ? String(m.idx + 1) : '';
+          resolvedOrders.push({
+            orderId: generateOrderId(suffix),
+            orderTime: nowStr,
+            buyerName,
+            buyerPhone,
+            deliveryMethod: m.deliveryMethod,
+            recipientName: m.recipientName,
+            recipientPhone: m.recipientPhone,
+            zipCode: m.zipCode,
+            address: m.address,
+            itemsText: `${m.item.varietyName}(${m.item.size}-${m.item.weight}斤裝)x${m.item.qty}`,
+            totalBoxes: m.item.qty,
+            totalAmount: m.pricing.totalSubtotal,
+            note: orderNote,
+            status: '待出貨',
+            shippedTime: ''
+          });
         });
       }
 
@@ -1971,6 +2267,7 @@
 
       cartItems = [];
       splitAddressExpanded = false;
+      consolidate20JinSameDest = false;
       renderVarietyCards();
       renderCart();
       document.getElementById('order-note').value = '';
