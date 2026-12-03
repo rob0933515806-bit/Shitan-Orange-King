@@ -694,8 +694,6 @@
 
     // ==================== 3. STATE & STORAGE ====================
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbw1-WUG0Rlj75CIWPc_OqhP347GjNXpzrO3MiTpHGwWsKGz5YBcoJpaWOW2UyKHaFLvmw/exec';
-    const STORAGE_ORDERS_KEY = 'citrus_king_orders_v3';
-    const STORAGE_CUSTOMERS_KEY = 'citrus_king_customers_v3';
 
     const BOX_WEIGHTS = [
       { weight: 10, label: '10斤裝', shippingFee: 100 },
@@ -1043,7 +1041,7 @@
         if (item.destMode === 'default') {
           customDestHtml = `
             <div class="bg-white/90 border border-amber-200/80 rounded-lg px-2.5 py-1.5 text-[11px] text-stone-700">
-              <span class="font-bold text-amber-900">📍 寄送至：</span>${defaultSummary}
+              <span class="font-bold text-amber-900">📍 寄送至：</span>${escapeHtml(defaultSummary)}
             </div>
           `;
         } else if (item.destMode === 'pickup') {
@@ -1743,13 +1741,7 @@
             body: JSON.stringify({ action: 'create', order: o, customer: customerProfile })
           });
         }
-        // Also explicitly call upsertCustomer to guarantee the sheet's 顧客歷史資料 row is updated with the new default recipient & address
-        await fetch(GAS_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'upsertCustomer', originalPhone: buyerPhone, customer: customerProfile })
-        });
+
         updateSyncBanner('idle');
       } catch (err) {
         console.error(err);
@@ -1793,7 +1785,11 @@
       if (isAdminVisible && adminAuthPassword) {
         try {
           updateSyncBanner('syncing');
-          const resp = await fetch(`${GAS_URL}?mode=admin&pw=${encodeURIComponent(adminAuthPassword)}`);
+          const resp = await fetch(GAS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'adminAuth', adminPassword: adminAuthPassword })
+          });
           const json = await resp.json();
           if (json && json.status === 'ok' && json.adminVerified === true) {
             if (Array.isArray(json.orders)) {
@@ -1865,7 +1861,8 @@
     }
 
     function isValidAnyPhone(normPhone) {
-      return isValidFullTaiwanPhone(normPhone);
+      const d = normalizePhone(normPhone);
+      return /^09\d{8}$/.test(d) || /^0[2-8]\d{6,8}$/.test(d);
     }
 
     async function searchCustomerOrders(forceFetch = false) {
@@ -1984,14 +1981,14 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span class="text-xs font-mono text-stone-400">${escapeHtml(o.orderId)}</span>
-                <h3 class="text-base font-black text-[#4A321F]">${escapeHtml(maskName(o.buyerName))} 訂購 → 收件：${escapeHtml(maskName(o.recipientName))}</h3>
+                <h3 class="text-base font-black text-[#4A321F]">${escapeHtml(o.masked ? o.buyerName : maskName(o.buyerName))} 訂購 → 收件：${escapeHtml(o.masked ? o.recipientName : maskName(o.recipientName))}</h3>
               </div>
               ${badgeHtml}
             </div>
             <div class="text-xs text-stone-600 space-y-1 pt-2 border-t border-stone-100">
               <p><strong>訂購內容：</strong>${escapeHtml(o.itemsText)}（共 ${o.totalBoxes} 箱 ／ NT$ ${Number(o.totalAmount).toLocaleString()}）</p>
-              <p><strong>配送方式：</strong>${escapeHtml(o.deliveryMethod)} → ${escapeHtml(maskName(o.recipientName))}（${escapeHtml(maskPhone(o.recipientPhone))}）</p>
-              <p><strong>送達地址：</strong>${escapeHtml(maskAddress(o.address, o.deliveryMethod === '苗栗獅潭果園自取'))}</p>
+              <p><strong>配送方式：</strong>${escapeHtml(o.deliveryMethod)} → ${escapeHtml(o.masked ? o.recipientName : maskName(o.recipientName))}（${escapeHtml(o.masked ? o.recipientPhone : maskPhone(o.recipientPhone))}）</p>
+              <p><strong>送達地址：</strong>${escapeHtml(o.masked ? o.address : maskAddress(o.address, o.deliveryMethod === '苗栗獅潭果園自取'))}</p>
               ${o.note ? `<p><strong>備註：</strong>${escapeHtml(o.note)}</p>` : ''}
               <p class="text-stone-400">下單時間：${escapeHtml(o.orderTime)}</p>
             </div>
@@ -2200,22 +2197,30 @@
       searchCustomerOrders();
       renderAdminOrders();
 
+      const verifyPhone = normalizePhone((document.getElementById('track-query')?.value || '').trim()) || target.buyerPhone;
       try {
         updateSyncBanner('syncing');
-        await fetch(GAS_URL, {
+        const resp = await fetch(GAS_URL, {
           method: 'POST',
-          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'updateOrder',
+            verifyPhone: verifyPhone,
             order: target
           })
         });
+        const json = await resp.json();
+        if (!json || json.status !== 'ok') {
+          updateSyncBanner('error');
+          showToast('❌ 雲端驗證失敗（訂單可能已出貨或電話核對不符），請重新查詢');
+          await searchCustomerOrders(true);
+          return;
+        }
         updateSyncBanner('idle');
         showToast(`✅ 已更新訂單（${orderId}）並同步試算表`);
       } catch (err) {
         updateSyncBanner('error');
-        showToast('⚠️ 雲端同步異常，已先於本機更新');
+        showToast('⚠️ 雲端同步異常，請重新整理確認');
       }
     }
 
@@ -2230,28 +2235,33 @@
         return;
       }
 
-      orders = orders.filter(o => o.orderId !== orderId);
-      searchCustomerOrders();
-      renderAdminOrders();
-
+      const verifyPhone = normalizePhone((document.getElementById('track-query')?.value || '').trim()) || target.buyerPhone;
       try {
         updateSyncBanner('syncing');
-        await fetch(GAS_URL, {
+        const resp = await fetch(GAS_URL, {
           method: 'POST',
-          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'deleteOrder',
             orderId: orderId,
-            phone: normalizePhone((document.getElementById('track-query')?.value || '').trim()),
-            allowAnyNonShipped: true
+            phone: verifyPhone
           })
         });
+        const json = await resp.json();
+        if (!json || json.status !== 'ok') {
+          updateSyncBanner('error');
+          showToast('❌ 雲端驗證失敗（訂單可能已出貨或電話核對不符），無法刪除');
+          await searchCustomerOrders(true);
+          return;
+        }
+        orders = orders.filter(o => o.orderId !== orderId);
+        searchCustomerOrders();
+        renderAdminOrders();
         updateSyncBanner('idle');
         showToast(`🗑️ 已刪除訂單（${orderId}）並同步試算表`);
       } catch (err) {
         updateSyncBanner('error');
-        showToast('⚠️ 雲端刪除同步異常，已先於本機移除');
+        showToast('⚠️ 雲端刪除同步異常，請稍後再試');
       }
     }
 
@@ -2267,8 +2277,12 @@
       }
       showToast('正在驗證管理密碼...');
       try {
-        // Send password to GAS for server-side verification & full admin data fetch
-        const resp = await fetch(`${GAS_URL}?mode=admin&pw=${encodeURIComponent(pw)}`);
+        // Send password via POST body instead of URL query string
+        const resp = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'adminAuth', adminPassword: pw })
+        });
         const json = await resp.json();
         if (json && json.status === 'ok' && json.adminVerified === true) {
           adminAuthPassword = pw;
