@@ -75,9 +75,9 @@
   </header>
 
   <!-- Sync Status Banner -->
-  <div id="sync-banner" class="bg-amber-100/90 border-b border-amber-200 text-xs py-1.5 px-4 text-center text-amber-900 flex items-center justify-center gap-2">
-    <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
-    <span id="sync-status-text">正在連線 Google 雲端試算表...</span>
+  <div id="sync-banner" class="bg-emerald-50 border-b border-emerald-200 text-xs py-1.5 px-4 text-center text-emerald-900 flex items-center justify-center gap-2">
+    <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+    <span id="sync-status-text">已直接綁定 Google 雲端試算表（即時雙向同步中）</span>
   </div>
 
   <!-- Main Content -->
@@ -318,30 +318,28 @@
       <!-- Admin Dashboard (Hidden until unlocked) -->
       <div id="admin-dashboard" class="hidden space-y-5">
 
-        <!-- Google Apps Script Sync Configuration Card -->
+        <!-- Google Apps Script Sync Status Card -->
         <div class="bg-white rounded-2xl p-5 card-shadow border-2 border-emerald-600/30 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-base font-black text-emerald-900 flex items-center gap-2">
-              <span>☁️</span> Google 試算表雙向即時同步設定
+              <span>☁️</span> Google 試算表雙向即時同步（已直接綁定）
             </h3>
-            <span id="admin-sync-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">✅ 已預設連線</span>
+            <span id="admin-sync-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">✅ 已綁定同步</span>
           </div>
           <p class="text-xs text-stone-600">
-            系統已預設綁定您的 Google Apps Script 同步網址，顧客下單與您打勾出貨皆會自動寫入雲端試算表；若未來重新部署產生新網址，可於下方更新並儲存。
+            系統已直接內建綁定您的 Google Apps Script 試算表連線網址，所有訂單與出貨打勾狀態皆會自動即時寫入雲端試算表：
           </p>
           <div class="flex flex-col sm:flex-row gap-2">
-            <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/.../exec"
-              class="flex-1 px-3.5 py-2 text-xs font-mono border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <button onclick="saveGasUrl()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shrink-0">
-              儲存並立即同步
+            <input type="url" id="gas-url-input" readonly
+              value="https://script.google.com/macros/s/AKfycbw1-WUG0Rlj75CIWPc_OqhP347GjNXpzrO3MiTpHGwWsKGz5YBcoJpaWOW2UyKHaFLvmw/exec"
+              class="flex-1 px-3.5 py-2 text-xs font-mono bg-emerald-50/60 border border-emerald-200 rounded-xl text-emerald-950 focus:outline-none">
+            <button onclick="syncFromCloud(true)" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shrink-0">
+              🔄 立即重新同步
             </button>
-            <button onclick="generateShareableLink()" class="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs shrink-0">
-              🔗 複製顧客專用連結
+            <button onclick="copyDirectLink()" class="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs shrink-0">
+              🔗 複製網頁分享連結
             </button>
           </div>
-          <p id="share-link-hint" class="hidden text-xs text-emerald-700 bg-emerald-50 p-2 rounded-lg">
-            已複製顧客預訂網址！顧客開啟連結下單時，不需任何設定即可直接寫入您的試算表。
-          </p>
         </div>
 
         <!-- KPI Summary Cards -->
@@ -462,62 +460,38 @@
       "連江縣": {"南竿鄉":"209","北竿鄉":"210","莒光鄉":"211","東引鄉":"212"}
     };
 
-    // ==================== 3. STATE & STORAGE ====================
-    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbw1-WUG0Rlj75CIWPc_OqhP347GjNXpzrO3MiTpHGwWsKGz5YBcoJpaWOW2UyKHaFLvmw/exec';
+    // ==================== 3. DIRECT BOUND GOOGLE APPS SCRIPT URL ====================
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbw1-WUG0Rlj75CIWPc_OqhP347GjNXpzrO3MiTpHGwWsKGz5YBcoJpaWOW2UyKHaFLvmw/exec';
     const STORAGE_ORDERS_KEY = 'citrus_king_orders_v2';
-    const STORAGE_GAS_URL_KEY = 'citrus_king_gas_url_v2';
 
     let cart = {}; // key: "ponkan|大果", value: { varietyName, size, price, qty }
     let orders = [];
-    let gasUrl = DEFAULT_GAS_URL;
-
-    // Initialize Google Apps Script URL (URL param ?api=... > localStorage > DEFAULT_GAS_URL)
-    function initGasUrl() {
-      const params = new URLSearchParams(window.location.search);
-      const urlParam = params.get('api');
-      if (urlParam && urlParam.startsWith('https://script.google.com/')) {
-        gasUrl = urlParam.trim();
-        localStorage.setItem(STORAGE_GAS_URL_KEY, gasUrl);
-      } else {
-        const saved = localStorage.getItem(STORAGE_GAS_URL_KEY);
-        gasUrl = (saved && saved.startsWith('https://script.google.com/')) ? saved : DEFAULT_GAS_URL;
-      }
-      const input = document.getElementById('gas-url-input');
-      if (input) input.value = gasUrl;
-      updateSyncBanner();
-    }
 
     function updateSyncBanner(state = 'idle', customMsg = '') {
+      const banner = document.getElementById('sync-banner');
       const dot = document.getElementById('sync-dot');
       const text = document.getElementById('sync-status-text');
       const badge = document.getElementById('admin-sync-badge');
 
-      if (!gasUrl) {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-        text.textContent = '目前為本機展示模式（尚未綁定 Google 試算表網址，資料暫存於瀏覽器）';
-        if (badge) {
-          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800';
-          badge.textContent = '尚未綁定試算表';
-        }
-        return;
-      }
-
       if (state === 'syncing') {
+        banner.className = 'bg-blue-50 border-b border-blue-200 text-xs py-1.5 px-4 text-center text-blue-900 flex items-center justify-center gap-2';
         dot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-ping';
         text.textContent = '正在與 Google 雲端試算表即時同步中...';
       } else if (state === 'error') {
+        banner.className = 'bg-red-50 border-b border-red-200 text-xs py-1.5 px-4 text-center text-red-900 flex items-center justify-center gap-2';
         dot.className = 'w-2 h-2 rounded-full bg-red-500';
-        text.textContent = customMsg || '試算表同步失敗，請確認 Apps Script 已部署為「所有人」存取';
+        text.textContent = customMsg || '試算表同步異常，請確認 Apps Script 已部署為「所有人」存取';
         if (badge) {
           badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800';
           badge.textContent = '連線異常';
         }
       } else {
+        banner.className = 'bg-emerald-50 border-b border-emerald-200 text-xs py-1.5 px-4 text-center text-emerald-900 flex items-center justify-center gap-2';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        text.textContent = customMsg || '已連線 Google 雲端試算表（訂單與出貨狀態即時雙向同步中）';
+        text.textContent = customMsg || '已直接綁定 Google 雲端試算表（訂單與出貨狀態即時雙向同步中）';
         if (badge) {
           badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
-          badge.textContent = '✅ 已即時同步';
+          badge.textContent = '✅ 已綁定同步';
         }
       }
     }
@@ -746,6 +720,12 @@
       return `ORD-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${rand}`;
     }
 
+    function normalizePhone(raw) {
+      let digits = String(raw || '').replace(/\D/g, '');
+      if (/^9\d{8}$/.test(digits)) digits = '0' + digits;
+      return digits;
+    }
+
     async function submitOrder(e) {
       e.preventDefault();
       const items = Object.values(cart);
@@ -756,7 +736,7 @@
 
       const method = document.querySelector('input[name="deliveryMethod"]:checked').value;
       const buyerName = document.getElementById('buyer-name').value.trim();
-      const buyerPhone = document.getElementById('buyer-phone').value.trim();
+      const buyerPhone = normalizePhone(document.getElementById('buyer-phone').value.trim());
 
       let recipientName = buyerName;
       let recipientPhone = buyerPhone;
@@ -765,7 +745,7 @@
 
       if (method === '宅配寄送') {
         recipientName = document.getElementById('recipient-name').value.trim();
-        recipientPhone = document.getElementById('recipient-phone').value.trim();
+        recipientPhone = normalizePhone(document.getElementById('recipient-phone').value.trim());
         zipCode = document.getElementById('zip-code').value.trim();
         const city = document.getElementById('addr-city').value;
         const dist = document.getElementById('addr-district').value;
@@ -803,21 +783,19 @@
       orders.unshift(newOrder);
       localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
 
-      // Sync to Google Sheets if configured
-      if (gasUrl) {
-        try {
-          updateSyncBanner('syncing');
-          await fetch(gasUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'create', order: newOrder })
-          });
-          updateSyncBanner('idle', '訂單已成功寫入 Google 雲端試算表！');
-        } catch (err) {
-          console.error(err);
-          updateSyncBanner('error', '雲端寫入異常，訂單已先備份於本機');
-        }
+      // Sync directly to Google Sheets
+      try {
+        updateSyncBanner('syncing');
+        await fetch(GAS_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'create', order: newOrder })
+        });
+        updateSyncBanner('idle', '訂單已成功寫入 Google 雲端試算表！');
+      } catch (err) {
+        console.error(err);
+        updateSyncBanner('error', '雲端寫入異常，訂單已先備份於本機');
       }
 
       btn.disabled = false;
@@ -848,32 +826,29 @@
     }
 
     async function syncFromCloud(showNotification = false) {
-      // Load local cache first
       const cached = localStorage.getItem(STORAGE_ORDERS_KEY);
       if (cached) {
         try { orders = JSON.parse(cached); } catch (e) {}
       }
 
-      if (!gasUrl) {
-        renderAdminOrders();
-        if (showNotification) showToast('目前尚未設定 Google 試算表網址');
-        return;
-      }
-
       try {
         updateSyncBanner('syncing');
-        const res = await fetch(gasUrl);
+        const res = await fetch(GAS_URL);
         const json = await res.json();
         if (json && json.status === 'ok' && Array.isArray(json.orders)) {
-          orders = json.orders.reverse();
+          orders = json.orders.map(o => ({
+            ...o,
+            buyerPhone: normalizePhone(o.buyerPhone) || String(o.buyerPhone || ''),
+            recipientPhone: normalizePhone(o.recipientPhone) || String(o.recipientPhone || '')
+          })).reverse();
           localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
-          updateSyncBanner('idle', `已與 Google 試算表完成同步（共 ${orders.length} 筆訂單）`);
+          updateSyncBanner('idle', `已直接綁定 Google 雲端試算表（目前共 ${orders.length} 筆訂單）`);
           if (showNotification) showToast('✅ 已與 Google 試算表完成最新同步！');
         }
       } catch (err) {
         console.error(err);
         updateSyncBanner('error');
-        if (showNotification) showToast('⚠️ 無法讀取試算表，請確認網址與部署權限');
+        if (showNotification) showToast('⚠️ 無法讀取試算表，請確認部署權限');
       }
 
       renderAdminOrders();
@@ -884,23 +859,28 @@
 
     // ==================== 7. CUSTOMER TRACKING ====================
     function searchCustomerOrders() {
-      const q = document.getElementById('track-query').value.trim().toLowerCase();
+      const rawQ = document.getElementById('track-query').value.trim().toLowerCase();
+      const digitsQ = rawQ.replace(/\D/g, '').replace(/^0+/, '');
       const container = document.getElementById('track-results');
 
-      if (!q) {
+      if (!rawQ) {
         container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-400 border border-stone-200">請輸入訂購電話或訂單編號進行查詢</div>`;
         return;
       }
 
-      const matched = orders.filter(o =>
-        (o.buyerPhone && o.buyerPhone.toLowerCase().includes(q)) ||
-        (o.recipientPhone && o.recipientPhone.toLowerCase().includes(q)) ||
-        (o.orderId && o.orderId.toLowerCase().includes(q)) ||
-        (o.buyerName && o.buyerName.toLowerCase().includes(q))
-      );
+      const matched = orders.filter(o => {
+        const bPhoneDigits = String(o.buyerPhone || '').replace(/\D/g, '').replace(/^0+/, '');
+        const rPhoneDigits = String(o.recipientPhone || '').replace(/\D/g, '').replace(/^0+/, '');
+        const phoneMatch = digitsQ.length >= 6 && (bPhoneDigits.includes(digitsQ) || rPhoneDigits.includes(digitsQ));
+        return phoneMatch ||
+          (o.buyerPhone && o.buyerPhone.toLowerCase().includes(rawQ)) ||
+          (o.recipientPhone && o.recipientPhone.toLowerCase().includes(rawQ)) ||
+          (o.orderId && o.orderId.toLowerCase().includes(rawQ)) ||
+          (o.buyerName && o.buyerName.toLowerCase().includes(rawQ));
+      });
 
       if (matched.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200">查無符合「${q}」的預訂紀錄，請確認電話號碼是否正確。</div>`;
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200">查無符合「${rawQ}」的預訂紀錄，請確認電話號碼是否正確。</div>`;
         return;
       }
 
@@ -941,28 +921,10 @@
       }
     }
 
-    function saveGasUrl() {
-      const val = document.getElementById('gas-url-input').value.trim();
-      if (val && !val.startsWith('https://script.google.com/')) {
-        showToast('⚠️ 請輸入正確的 https://script.google.com/.../exec 網址');
-        return;
-      }
-      gasUrl = val || DEFAULT_GAS_URL;
-      document.getElementById('gas-url-input').value = gasUrl;
-      localStorage.setItem(STORAGE_GAS_URL_KEY, gasUrl);
-      syncFromCloud(true);
-    }
-
-    function generateShareableLink() {
-      if (!gasUrl) {
-        showToast('⚠️ 請先貼上並儲存 Apps Script 網址！');
-        return;
-      }
+    function copyDirectLink() {
       const baseUrl = window.location.href.split('?')[0];
-      const fullUrl = gasUrl === DEFAULT_GAS_URL ? baseUrl : `${baseUrl}?api=${encodeURIComponent(gasUrl)}`;
-      navigator.clipboard.writeText(fullUrl).then(() => {
-        document.getElementById('share-link-hint').classList.remove('hidden');
-        showToast('✅ 已複製顧客專用同步連結！');
+      navigator.clipboard.writeText(baseUrl).then(() => {
+        showToast('✅ 已複製預訂網頁分享連結！');
       });
     }
 
@@ -977,32 +939,27 @@
       localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
       renderAdminOrders();
 
-      if (gasUrl) {
-        try {
-          updateSyncBanner('syncing');
-          await fetch(gasUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'toggleShipped',
-              orderId: orderId,
-              shipped: checked,
-              shippedTime: shippedTime
-            })
-          });
-          updateSyncBanner('idle', `已更新訂單 ${orderId} 出貨狀態至 Google 試算表`);
-          showToast(checked ? `✅ 已打勾確認出貨（${orderId}）並同步試算表` : `已恢復為待出貨（${orderId}）`);
-        } catch (err) {
-          updateSyncBanner('error');
-        }
-      } else {
-        showToast(checked ? `✅ 已確認出貨（${orderId}）` : `已恢復為待出貨`);
+      try {
+        updateSyncBanner('syncing');
+        await fetch(GAS_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'toggleShipped',
+            orderId: orderId,
+            shipped: checked,
+            shippedTime: shippedTime
+          })
+        });
+        updateSyncBanner('idle', `已更新訂單 ${orderId} 出貨狀態至 Google 試算表`);
+        showToast(checked ? `✅ 已打勾確認出貨（${orderId}）並同步試算表` : `已恢復為待出貨（${orderId}）`);
+      } catch (err) {
+        updateSyncBanner('error');
       }
     }
 
     function renderAdminOrders() {
-      // Update KPIs
       let pendingOrders = 0, pendingBoxes = 0;
       let shippedOrders = 0, shippedBoxes = 0;
       let totalRevenue = 0;
@@ -1018,7 +975,6 @@
         } else {
           pendingOrders++;
           pendingBoxes += boxes;
-          // Parse itemsText like "椪柑(大果)x2, 砂糖橘(混和)x1"
           if (o.itemsText) {
             o.itemsText.split(',').forEach(part => {
               const m = part.trim().match(/^(.+?)\((.+?)\)x(\d+)$/);
@@ -1036,7 +992,6 @@
       document.getElementById('kpi-shipped').textContent = `${shippedOrders} 筆 / ${shippedBoxes} 箱`;
       document.getElementById('kpi-revenue').textContent = `NT$ ${totalRevenue.toLocaleString()}`;
 
-      // Prep badges
       const prepEl = document.getElementById('prep-summary');
       const prepEntries = Object.entries(prepMap);
       if (prepEntries.length === 0) {
@@ -1047,7 +1002,6 @@
         ).join('');
       }
 
-      // Filter list
       const filter = document.getElementById('admin-filter').value;
       const filtered = orders.filter(o => {
         if (filter === 'pending') return o.status !== '已出貨';
@@ -1162,7 +1116,6 @@
 
     // ==================== 10. BOOTSTRAP ====================
     window.addEventListener('DOMContentLoaded', () => {
-      initGasUrl();
       renderHarvestTable();
       renderVarietyCards();
       renderCart();
