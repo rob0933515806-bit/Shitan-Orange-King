@@ -120,7 +120,7 @@
           <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10">
             <h2 class="text-lg font-black text-[#4A321F] mb-1">1. 點選加入柑橘</h2>
             <p class="text-xs text-stone-600 mb-3 leading-relaxed bg-amber-50/80 border border-amber-200/80 rounded-xl p-3">
-              💡 <strong>下單小撇步：</strong>想買<strong>多箱寄同一處</strong>，加入後直接調整右側「<strong>箱數</strong>」即可；要<strong>寄送不同親友</strong>，請按「<strong>+ 加入</strong>」新增獨立項目（每筆獨立項目皆可選 <strong>10斤 / 20斤 / 25斤裝</strong>，預設 10 斤裝）。<br/>
+              💡 <strong>下單小撇步：</strong>想買<strong>多箱寄同一處</strong>，加入後直接調整右側「<strong>箱數</strong>」即可；要<strong>寄送不同親友或同地址寄不同品項</strong>，請按「<strong>+ 加入</strong>」新增獨立項目（每筆獨立項目皆可選 <strong>10斤 / 20斤 / 25斤裝</strong>，預設 10 斤裝）。<br/>
               🚚 宅配運費：10斤 <strong>$100</strong>、20斤 <strong>$150</strong>、25斤 <strong>$200</strong> ｜ 🏡 <strong>獅潭果園自取免運費</strong>
             </p>
             <div id="variety-cards" class="space-y-3"></div>
@@ -248,14 +248,20 @@
 
           <!-- Step 3: Independent Cart Items List & Submit -->
           <form id="order-form" onsubmit="submitOrder(event)" class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10 space-y-4">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-lg font-black text-[#4A321F]">3. 已選購清單（每件獨立寄送設定）</h2>
                 <p class="text-[11px] text-stone-500 leading-relaxed">
-                  每一獨立項目會各自產生一張寄件單號（方便分寄多位親友）；同一地點多箱請直接調「<strong>箱數</strong>」。每筆可選「同預設地址」、「分別輸入寄送單位」或「果園自取(免運)」。
+                  每一獨立項目會各自產生一張寄件單號；同一地點買<strong>不同品項</strong>可各自選「同預設地址」，或點右側按鈕把第 #1 筆地址快速套用到其他項目。
                 </p>
               </div>
-              <span id="cart-total-boxes" class="text-xs font-bold bg-orange-100 text-orange-800 px-2.5 py-1 rounded-full shrink-0">共 0 箱</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="copy-first-dest-btn" onclick="applyFirstItemAddressToAll()"
+                  class="hidden px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-[11px] font-black transition">
+                  📍 全部套用第 #1 筆地址
+                </button>
+                <span id="cart-total-boxes" class="text-xs font-bold bg-orange-100 text-orange-800 px-2.5 py-1 rounded-full">共 0 箱</span>
+              </div>
             </div>
 
             <div id="cart-list" class="space-y-3 max-h-[540px] overflow-y-auto pr-1">
@@ -920,6 +926,46 @@
       showToast(`🍊 已新增項目：${variety.name}（${size}・10斤裝）`);
     }
 
+    function applyFirstItemAddressToAll() {
+      if (cartItems.length < 2) return;
+      const first = cartItems[0];
+      const defaultIsPickup = isDefaultSelfPickup();
+      const defRecName = document.getElementById('default-recipient-name').value.trim() || document.getElementById('buyer-name').value.trim();
+      const defRecPhone = normalizePhone(document.getElementById('default-recipient-phone').value.trim()) || normalizePhone(document.getElementById('buyer-phone').value.trim());
+      const defZip = document.getElementById('default-zip').value.trim();
+      const defCity = document.getElementById('default-city').value;
+      const defDist = document.getElementById('default-district').value;
+      const defStreet = document.getElementById('default-address').value.trim();
+
+      const sourceIsPickup = first.destMode === 'pickup' || (first.destMode === 'default' && defaultIsPickup);
+      const sourceName = first.destMode === 'custom' ? first.recipientName : defRecName;
+      const sourcePhone = first.destMode === 'custom' ? first.recipientPhone : defRecPhone;
+      const sourceCity = first.destMode === 'custom' ? first.city : defCity;
+      const sourceDist = first.destMode === 'custom' ? first.district : defDist;
+      const sourceZip = first.destMode === 'custom' ? first.zipCode : defZip;
+      const sourceStreet = first.destMode === 'custom' ? first.street : defStreet;
+
+      for (let i = 1; i < cartItems.length; i++) {
+        const target = cartItems[i];
+        if (sourceIsPickup) {
+          target.destMode = 'pickup';
+        } else if (first.destMode === 'default') {
+          target.destMode = 'default';
+        } else {
+          target.destMode = 'custom';
+          target.recipientName = sourceName;
+          target.recipientPhone = sourcePhone;
+          target.city = sourceCity;
+          target.district = sourceDist;
+          target.zipCode = sourceZip;
+          target.street = sourceStreet;
+        }
+      }
+
+      renderCart();
+      showToast('📍 已將第 #1 筆的寄送方式與地址套用到其餘品項！');
+    }
+
     function removeCartItem(uid) {
       cartItems = cartItems.filter(i => i.uid !== uid);
       renderVarietyCards();
@@ -1136,6 +1182,7 @@
       const shippingTotalEl = document.getElementById('cart-shipping-total');
       const pickupRow = document.getElementById('cart-pickup-row');
       const pickupSavedEl = document.getElementById('cart-pickup-saved');
+      const copyFirstBtn = document.getElementById('copy-first-dest-btn');
 
       const mobileBar = document.getElementById('mobile-checkout-bar');
       if (cartItems.length === 0) {
@@ -1143,8 +1190,13 @@
         boxesEl.textContent = '共 0 箱';
         amountEl.textContent = 'NT$ 0';
         breakdownEl.classList.add('hidden');
+        if (copyFirstBtn) copyFirstBtn.classList.add('hidden');
         if (mobileBar) mobileBar.classList.add('hidden');
         return;
+      }
+
+      if (copyFirstBtn) {
+        copyFirstBtn.classList.toggle('hidden', cartItems.length < 2);
       }
 
       let totalBoxes = 0;
