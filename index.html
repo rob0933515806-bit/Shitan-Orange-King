@@ -1,4 +1,4 @@
-html_code = r"""<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
@@ -137,18 +137,23 @@ html_code = r"""<!DOCTYPE html>
               <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">支援老客戶快速帶入</span>
             </div>
 
-            <!-- Historical Customer Quick-Lookup Bar -->
+            <!-- Historical Customer Phone Lookup Bar -->
             <div class="bg-amber-50/90 border border-amber-200 rounded-xl p-3 space-y-2">
               <div class="flex items-center justify-between">
-                <label class="text-xs font-black text-amber-950">🔍 老客戶快速選取歷史資料（姓名或電話）</label>
-                <span id="history-count-badge" class="text-[11px] text-amber-700 font-bold">載入歷史客戶中...</span>
+                <label for="history-phone-input" class="text-xs font-black text-amber-950">🔍 老客戶快速帶入（請輸入手機號碼查詢）</label>
+                <span id="history-lookup-status" class="text-[11px] text-amber-700 font-bold">輸入手機自動比對歷史資料</span>
               </div>
               <div class="flex gap-2">
-                <select id="customer-history-select" onchange="applyCustomerHistory(this.value)"
-                  class="flex-1 px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                  <option value="">-- 點此選取歷史訂購人資料，或直接於下方輸入 --</option>
-                </select>
-                <button type="button" onclick="clearBuyerForm()" class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-white border border-stone-300 text-stone-600 hover:bg-stone-100 shrink-0">
+                <input type="tel" id="history-phone-input" placeholder="請輸入您的手機號碼（例：0912345678）"
+                  oninput="onHistoryPhoneInput(this.value)"
+                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); lookupCustomerByPhone(); }"
+                  class="flex-1 px-3 py-1.5 text-xs border border-amber-300 rounded-lg bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <button type="button" onclick="lookupCustomerByPhone()"
+                  class="px-3 py-1.5 text-xs font-bold rounded-lg bg-[#4A321F] text-[#F3D878] hover:bg-[#3A2516] shrink-0">
+                  帶入資料
+                </button>
+                <button type="button" onclick="clearBuyerForm()"
+                  class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-white border border-stone-300 text-stone-600 hover:bg-stone-100 shrink-0">
                   清空
                 </button>
               </div>
@@ -1088,14 +1093,62 @@ html_code = r"""<!DOCTYPE html>
       syncSameAsBuyer();
     }
 
+    function onHistoryPhoneInput(val) {
+      const norm = normalizePhone(val);
+      const statusEl = document.getElementById('history-lookup-status');
+      if (norm.length === 10) {
+        const match = customerHistory.find(c => c.buyerPhone === norm);
+        if (match) {
+          applyCustomerHistory(match.buyerPhone, false);
+          if (statusEl) {
+            statusEl.textContent = `✅ 已帶入「${match.buyerName}」資料`;
+            statusEl.className = 'text-[11px] text-emerald-700 font-bold';
+          }
+        } else if (statusEl) {
+          statusEl.textContent = '查無此手機紀錄（新客戶請直接於下方填寫）';
+          statusEl.className = 'text-[11px] text-stone-500 font-bold';
+        }
+      } else if (statusEl) {
+        statusEl.textContent = '輸入完整10碼手機自動帶入';
+        statusEl.className = 'text-[11px] text-amber-700 font-bold';
+      }
+    }
+
+    function lookupCustomerByPhone() {
+      const raw = document.getElementById('history-phone-input').value.trim();
+      const norm = normalizePhone(raw);
+      const statusEl = document.getElementById('history-lookup-status');
+      if (norm.length < 9) {
+        showToast('⚠️ 請輸入完整的手機號碼（例如 0912345678）');
+        return;
+      }
+      const match = customerHistory.find(c => c.buyerPhone === norm);
+      if (match) {
+        applyCustomerHistory(match.buyerPhone, false);
+        if (statusEl) {
+          statusEl.textContent = `✅ 已帶入「${match.buyerName}」資料`;
+          statusEl.className = 'text-[11px] text-emerald-700 font-bold';
+        }
+      } else {
+        document.getElementById('buyer-phone').value = norm;
+        syncSameAsBuyer();
+        if (statusEl) {
+          statusEl.textContent = '查無此手機紀錄（已為您填入電話，請繼續填寫姓名與地址）';
+          statusEl.className = 'text-[11px] text-stone-600 font-bold';
+        }
+        showToast('查無此手機歷史紀錄，已幫您填入電話號碼，請於下方填寫姓名與地址');
+      }
+    }
+
     function onBuyerPhoneInput(val) {
       syncSameAsBuyer();
       const norm = normalizePhone(val);
-      if (norm.length >= 9) {
+      if (norm.length === 10) {
         const match = customerHistory.find(c => c.buyerPhone === norm);
         if (match) {
-          document.getElementById('customer-history-select').value = match.buyerPhone;
-          applyCustomerHistory(match.buyerPhone, true);
+          const histInput = document.getElementById('history-phone-input');
+          if (histInput && !histInput.value) histInput.value = norm;
+          applyCustomerHistory(match.buyerPhone, false);
         }
       }
     }
@@ -1108,17 +1161,7 @@ html_code = r"""<!DOCTYPE html>
     }
 
     function renderCustomerHistoryDropdown() {
-      const select = document.getElementById('customer-history-select');
-      const badge = document.getElementById('history-count-badge');
-      badge.textContent = `已建立 ${customerHistory.length} 筆客戶資料`;
-
-      const currentVal = select.value;
-      select.innerHTML = `<option value="">-- 點此選取歷史訂購人資料（共 ${customerHistory.length} 位） --</option>` +
-        customerHistory.map(c => {
-          const label = `${c.buyerName}（${c.buyerPhone}）${c.defaultAddress ? ' - ' + c.defaultAddress.slice(0, 14) : ''}`;
-          return `<option value="${escapeHtml(c.buyerPhone)}">${escapeHtml(label)}</option>`;
-        }).join('');
-      if (currentVal) select.value = currentVal;
+      // No longer populating a public dropdown of all customers; lookup is done by customer phone input.
     }
 
     function applyCustomerHistory(phoneKey, silent = false) {
@@ -1153,7 +1196,13 @@ html_code = r"""<!DOCTYPE html>
     }
 
     function clearBuyerForm() {
-      document.getElementById('customer-history-select').value = '';
+      const histInput = document.getElementById('history-phone-input');
+      if (histInput) histInput.value = '';
+      const statusEl = document.getElementById('history-lookup-status');
+      if (statusEl) {
+        statusEl.textContent = '輸入手機自動比對歷史資料';
+        statusEl.className = 'text-[11px] text-amber-700 font-bold';
+      }
       document.getElementById('buyer-name').value = '';
       document.getElementById('buyer-phone').value = '';
       document.getElementById('default-recipient-name').value = '';
@@ -1719,9 +1768,3 @@ html_code = r"""<!DOCTYPE html>
   </script>
 </body>
 </html>
-"""
-
-with open("index-v8.html", "w", encoding="utf-8") as f:
-    f.write(html_code)
-
-print("Saved index-v8.html successfully.")
