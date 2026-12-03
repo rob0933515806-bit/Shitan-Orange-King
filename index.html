@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+html_code = r"""<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
@@ -38,7 +38,6 @@
   <header class="brand-header text-white shadow-lg sticky top-0 z-40">
     <div class="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
-        <!-- Custom SVG Citrus Emblem -->
         <div class="w-12 h-12 rounded-full bg-[#D4AF37]/20 border-2 border-[#D4AF37] flex items-center justify-center shrink-0">
           <svg class="w-8 h-8 text-[#D4AF37]" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
             <circle cx="32" cy="36" r="18" fill="#D4AF37" fill-opacity="0.15"/>
@@ -94,7 +93,7 @@
           <table class="w-full text-xs text-center border-collapse min-w-[680px]">
             <thead>
               <tr class="bg-[#4A321F] text-[#F3D878]">
-                <th class="p-2 border border-amber-900/20 text-left w-24">品種</th>
+                <th class="p-2 border border-amber-900/20 text-left w-28">品種</th>
                 <th class="p-2 border border-amber-900/20">11月中</th>
                 <th class="p-2 border border-amber-900/20">11月底</th>
                 <th class="p-2 border border-amber-900/20 ring-2 ring-amber-400">12月初</th>
@@ -108,9 +107,7 @@
                 <th class="p-2 border border-amber-900/20">2月底</th>
               </tr>
             </thead>
-            <tbody id="harvest-table-body" class="divide-y divide-amber-900/10">
-              <!-- Populated by JS -->
-            </tbody>
+            <tbody id="harvest-table-body" class="divide-y divide-amber-900/10"></tbody>
           </table>
         </div>
       </div>
@@ -118,148 +115,167 @@
       <!-- Two Column Order Layout -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-        <!-- Left: Product Selection (7 cols) -->
-        <div class="lg:col-span-7 space-y-4">
+        <!-- Left: Product Selection (6 cols) -->
+        <div class="lg:col-span-6 space-y-4">
           <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10">
-            <h2 class="text-lg font-black text-[#4A321F] mb-1">1. 選擇柑橘品種與規格（大 / 中 / 小 / 混和）</h2>
-            <p class="text-xs text-stone-500 mb-4">上方單價為宅配含運 10 斤基準價；加入右側清單後可切換「10斤 / 20斤 / 25斤裝」，選「獅潭果園自取」每箱再減免運費（10斤減$100、20斤減$200、25斤減$250）。</p>
-
-            <div id="variety-cards" class="space-y-3">
-              <!-- Populated by JS -->
-            </div>
+            <h2 class="text-lg font-black text-[#4A321F] mb-1">1. 點選加入柑橘（每點一次「+」新增一筆獨立項目）</h2>
+            <p class="text-xs text-stone-500 mb-4 leading-relaxed">
+              每筆項目皆可在右側獨立設定「<strong>10斤 / 20斤 / 25斤裝</strong>」以及「<strong>同預設地址</strong>」或「<strong>指定其他收件單位</strong>」（適合一次訂購寄送多位親友）。<br/>
+              🚚 宅配運費：10斤 <strong>$100</strong>、20斤 <strong>$150</strong>、25斤 <strong>$200</strong> ｜ 🏡 <strong>獅潭果園自取免運費</strong>
+            </p>
+            <div id="variety-cards" class="space-y-3"></div>
           </div>
         </div>
 
-        <!-- Right: Cart & Customer Form (5 cols) -->
-        <div class="lg:col-span-5 space-y-4">
+        <!-- Right: Buyer History + Default Address + Independent Cart Items (6 cols) -->
+        <div class="lg:col-span-6 space-y-4">
 
-          <!-- Selected Items Cart -->
-          <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10">
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="text-lg font-black text-[#4A321F]">2. 已選購清單</h2>
-              <span id="cart-total-boxes" class="text-xs font-bold bg-orange-100 text-orange-800 px-2.5 py-1 rounded-full">共 0 箱</span>
+          <!-- Step 2: Buyer Info & Historical Customer Quick-Fill -->
+          <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10 space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-lg font-black text-[#4A321F]">2. 訂購人與預設寄送資訊</h2>
+              <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">支援老客戶快速帶入</span>
             </div>
 
-            <div id="cart-list" class="space-y-2 max-h-80 overflow-y-auto pr-1">
-              <div class="text-center py-6 text-stone-400 text-sm border border-dashed border-stone-200 rounded-xl">
-                尚未選擇任何柑橘，請從左側點選「+」加入箱數
+            <!-- Historical Customer Quick-Lookup Bar -->
+            <div class="bg-amber-50/90 border border-amber-200 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-black text-amber-950">🔍 老客戶快速選取歷史資料（姓名或電話）</label>
+                <span id="history-count-badge" class="text-[11px] text-amber-700 font-bold">載入歷史客戶中...</span>
+              </div>
+              <div class="flex gap-2">
+                <select id="customer-history-select" onchange="applyCustomerHistory(this.value)"
+                  class="flex-1 px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                  <option value="">-- 點此選取歷史訂購人資料，或直接於下方輸入 --</option>
+                </select>
+                <button type="button" onclick="clearBuyerForm()" class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-white border border-stone-300 text-stone-600 hover:bg-stone-100 shrink-0">
+                  清空
+                </button>
               </div>
             </div>
 
-            <div id="pickup-discount-summary" class="hidden mt-3 pt-2.5 border-t border-dashed border-emerald-200 flex items-center justify-between text-xs text-emerald-700 font-bold">
-              <span>🏡 果園自取運費折抵合計</span>
-              <span id="pickup-discount-amount">- NT$ 0</span>
-            </div>
-
-            <div class="mt-3 pt-3 border-t border-stone-100 flex items-center justify-between">
-              <span class="text-sm font-bold text-stone-600">預估總金額（貨到付款/匯款）</span>
-              <span id="cart-total-amount" class="text-xl font-black text-[#E67E22]">NT$ 0</span>
-            </div>
-          </div>
-
-          <!-- Customer & Shipping Form -->
-          <form id="order-form" onsubmit="submitOrder(event)" class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10 space-y-4">
-            <h2 class="text-lg font-black text-[#4A321F]">3. 訂購人與寄送資訊</h2>
-
-            <!-- Buyer Info -->
+            <!-- Buyer Name & Phone -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-bold text-stone-700 mb-1">訂購人姓名 <span class="text-red-500">*</span></label>
-                <input type="text" id="buyer-name" required placeholder="請輸入訂購人姓名" oninput="syncSameAsBuyer()"
+                <input type="text" id="buyer-name" required placeholder="請輸入訂購人姓名" oninput="onBuyerInputChange()"
                   class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
               </div>
               <div>
                 <label class="block text-xs font-bold text-stone-700 mb-1">訂購人電話 <span class="text-red-500">*</span></label>
-                <input type="tel" id="buyer-phone" required placeholder="例：0912345678" oninput="syncSameAsBuyer()"
+                <input type="tel" id="buyer-phone" required placeholder="例：0912345678" oninput="onBuyerPhoneInput(this.value)"
                   class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
               </div>
             </div>
 
-            <!-- Delivery Method -->
+            <!-- Default Delivery Method -->
             <div>
-              <label class="block text-xs font-bold text-stone-700 mb-1.5">取貨／寄送方式 <span class="text-red-500">*</span></label>
+              <label class="block text-xs font-bold text-stone-700 mb-1.5">預設取貨／寄送方式</label>
               <div class="grid grid-cols-2 gap-2.5">
                 <label class="cursor-pointer">
-                  <input type="radio" name="deliveryMethod" value="宅配寄送" checked onchange="toggleDeliveryFields()" class="peer sr-only">
+                  <input type="radio" name="defaultDeliveryMethod" value="宅配寄送" checked onchange="toggleDefaultDeliveryFields()" class="peer sr-only">
                   <div class="p-2.5 text-center text-sm font-bold rounded-xl border-2 border-stone-200 peer-checked:border-[#E67E22] peer-checked:bg-orange-50 peer-checked:text-[#D35400] transition">
                     🚚 宅配寄送
+                    <span class="block text-[10px] font-medium text-stone-500 mt-0.5">10斤$100 / 20斤$150 / 25斤$200</span>
                   </div>
                 </label>
                 <label class="cursor-pointer">
-                  <input type="radio" name="deliveryMethod" value="苗栗獅潭果園自取" onchange="toggleDeliveryFields()" class="peer sr-only">
+                  <input type="radio" name="defaultDeliveryMethod" value="苗栗獅潭果園自取" onchange="toggleDefaultDeliveryFields()" class="peer sr-only">
                   <div class="p-2.5 text-center text-sm font-bold rounded-xl border-2 border-stone-200 peer-checked:border-[#E67E22] peer-checked:bg-orange-50 peer-checked:text-[#D35400] transition">
                     🏡 獅潭果園自取
-                    <span class="block text-[10px] font-bold text-emerald-700 mt-0.5">10斤減$100 / 20斤減$200 / 25斤減$250</span>
+                    <span class="block text-[10px] font-bold text-emerald-700 mt-0.5">免運費（直接扣除運費）</span>
                   </div>
                 </label>
               </div>
             </div>
 
-            <!-- Shipping Details (Hidden if Self-Pickup) -->
-            <div id="shipping-fields" class="space-y-3 pt-2 border-t border-stone-100">
+            <!-- Default Shipping Address (Used when cart item chooses "同預設地址") -->
+            <div id="default-shipping-fields" class="space-y-2.5 pt-2 border-t border-stone-100">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-amber-900">收件人與宅配地址</span>
+                <span class="text-xs font-bold text-amber-900">預設收件人與地址（供清單項目「同預設地址」套用）</span>
                 <label class="inline-flex items-center gap-1.5 text-xs text-stone-600 cursor-pointer select-none">
-                  <input type="checkbox" id="same-as-buyer" onchange="syncSameAsBuyer()" class="rounded text-orange-600 focus:ring-orange-500">
-                  <span>收件人同訂購人</span>
+                  <input type="checkbox" id="same-as-buyer" checked onchange="syncSameAsBuyer()" class="rounded text-orange-600 focus:ring-orange-500">
+                  <span>同訂購人</span>
                 </label>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-xs font-bold text-stone-700 mb-1">收件人姓名 <span class="text-red-500">*</span></label>
-                  <input type="text" id="recipient-name" required placeholder="收件人姓名"
-                    class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+                  <input type="text" id="default-recipient-name" placeholder="預設收件人／單位名稱 *" oninput="renderCart()"
+                    class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
                 </div>
                 <div>
-                  <label class="block text-xs font-bold text-stone-700 mb-1">收件人電話 <span class="text-red-500">*</span></label>
-                  <input type="tel" id="recipient-phone" required placeholder="收件人電話"
-                    class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+                  <input type="tel" id="default-recipient-phone" placeholder="預設收件人電話 *" oninput="renderCart()"
+                    class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
                 </div>
               </div>
 
-              <!-- Auto Postal Code Selector + Full Address -->
               <div class="grid grid-cols-3 gap-2">
-                <div>
-                  <label class="block text-xs font-bold text-stone-700 mb-1">縣市</label>
-                  <select id="addr-city" onchange="onCityChange()"
-                    class="w-full px-2.5 py-2 text-sm border border-stone-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
-                    <option value="">選擇縣市</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-stone-700 mb-1">鄉鎮市區</label>
-                  <select id="addr-district" onchange="onDistrictChange()"
-                    class="w-full px-2.5 py-2 text-sm border border-stone-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
-                    <option value="">選擇區域</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-stone-700 mb-1">郵遞區號 <span class="text-emerald-600">(自動)</span></label>
-                  <input type="text" id="zip-code" placeholder="3碼區號" maxlength="6"
-                    class="w-full px-2.5 py-2 text-sm font-bold text-center bg-amber-50 border border-amber-300 rounded-xl text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                </div>
+                <select id="default-city" onchange="onCityChange('default')"
+                  class="w-full px-2 py-2 text-xs border border-stone-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                  <option value="">選擇縣市</option>
+                </select>
+                <select id="default-district" onchange="onDistrictChange('default')"
+                  class="w-full px-2 py-2 text-xs border border-stone-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                  <option value="">選擇區域</option>
+                </select>
+                <input type="text" id="default-zip" placeholder="3碼區號" maxlength="6" oninput="renderCart()"
+                  class="w-full px-2 py-2 text-xs font-bold text-center bg-amber-50 border border-amber-300 rounded-xl text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
               </div>
 
-              <div>
-                <label class="block text-xs font-bold text-stone-700 mb-1">詳細寄送地址 <span class="text-red-500">*</span></label>
-                <input type="text" id="shipping-address" required placeholder="請輸入路街巷弄號樓（貼上完整地址亦可自動辨識區號）"
-                  oninput="autoDetectZipFromText(this.value)"
-                  class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
-              </div>
+              <input type="text" id="default-address" placeholder="預設詳細地址（路街巷弄號樓，貼上完整地址亦可自動帶出區號） *"
+                oninput="autoDetectZipFromText(this.value, 'default'); renderCart();"
+                class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
             </div>
 
             <!-- Self-Pickup Info Box -->
-            <div id="pickup-info" class="hidden p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-950 space-y-1">
-              <p class="font-bold text-emerald-800">🎉 已套用果園自取優惠：10斤減$100、20斤減$200、25斤減$250！</p>
-              <p class="font-bold">📍 果園自取地點：苗栗縣獅潭鄉新店村156之2號</p>
-              <p>送出預訂後，採收包裝完成時園主將通知您前往取貨（聯絡電話：0963-678-217 謝英杰）。</p>
+            <div id="default-pickup-info" class="hidden p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-950 space-y-1">
+              <p class="font-bold text-emerald-800">🎉 預設為果園自取免運（直接扣除運費）</p>
+              <p class="font-bold">📍 自取地點：苗栗縣獅潭鄉新店村156之2號（謝英杰 0963-678-217）</p>
+            </div>
+          </div>
+
+          <!-- Step 3: Independent Cart Items List & Submit -->
+          <form id="order-form" onsubmit="submitOrder(event)" class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-lg font-black text-[#4A321F]">3. 已選購清單（每件獨立寄送設定）</h2>
+                <p class="text-[11px] text-stone-500">每筆可獨立選「同預設地址」、「自訂寄送單位/地址」或「果園自取」</p>
+              </div>
+              <span id="cart-total-boxes" class="text-xs font-bold bg-orange-100 text-orange-800 px-2.5 py-1 rounded-full shrink-0">共 0 箱</span>
             </div>
 
-            <!-- Note -->
+            <div id="cart-list" class="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+              <div class="text-center py-6 text-stone-400 text-sm border border-dashed border-stone-200 rounded-xl">
+                尚未選擇任何柑橘，請從左側點選「+」新增獨立項目
+              </div>
+            </div>
+
+            <!-- Price Breakdown -->
+            <div id="cart-breakdown" class="hidden pt-2.5 border-t border-dashed border-stone-200 space-y-1 text-xs">
+              <div class="flex items-center justify-between text-stone-600">
+                <span>鮮果小計</span>
+                <span id="cart-fruit-subtotal">NT$ 0</span>
+              </div>
+              <div class="flex items-center justify-between text-stone-600">
+                <span>宅配運費合計</span>
+                <span id="cart-shipping-total">+ NT$ 0</span>
+              </div>
+              <div id="cart-pickup-row" class="hidden flex items-center justify-between text-emerald-700 font-bold">
+                <span>🏡 自取免運已扣除運費</span>
+                <span id="cart-pickup-saved">省 NT$ 0</span>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-stone-100 flex items-center justify-between">
+              <span class="text-sm font-bold text-stone-600">訂單預估總金額</span>
+              <span id="cart-total-amount" class="text-xl font-black text-[#E67E22]">NT$ 0</span>
+            </div>
+
+            <!-- Order Note -->
             <div>
-              <label class="block text-xs font-bold text-stone-700 mb-1">備註事項（選填）</label>
-              <input type="text" id="order-note" placeholder="例：希望假日到貨、送禮需附提袋等"
+              <label class="block text-xs font-bold text-stone-700 mb-1">整筆訂單備註（選填）</label>
+              <input type="text" id="order-note" placeholder="例：希望到貨時段、送禮卡片需求等"
                 class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
             </div>
 
@@ -276,7 +292,7 @@
     <section id="view-track" class="hidden max-w-3xl mx-auto space-y-5">
       <div class="bg-white rounded-2xl p-6 card-shadow border border-amber-900/10">
         <h2 class="text-xl font-black text-[#4A321F] mb-1">📦 顧客預訂與出貨進度查詢</h2>
-        <p class="text-xs text-stone-500 mb-4">輸入訂購人電話、收件人電話或訂單編號，即時查看園主是否已勾選確認出貨。</p>
+        <p class="text-xs text-stone-500 mb-4">輸入訂購人電話、收件人電話或訂單編號，即時查看每件鮮果的出貨狀態。</p>
 
         <div class="flex flex-col sm:flex-row gap-2.5">
           <input type="text" id="track-query" placeholder="請輸入電話號碼（如 0912345678）或訂單編號"
@@ -293,9 +309,7 @@
         </div>
       </div>
 
-      <div id="track-results" class="space-y-3">
-        <!-- Populated by JS -->
-      </div>
+      <div id="track-results" class="space-y-3"></div>
     </section>
 
     <!-- ==================== TAB 3: 園主出貨管理後台 ==================== -->
@@ -316,19 +330,19 @@
         </div>
       </div>
 
-      <!-- Admin Dashboard (Hidden until unlocked) -->
+      <!-- Admin Dashboard -->
       <div id="admin-dashboard" class="hidden space-y-5">
 
         <!-- Google Apps Script Sync Status Card -->
         <div class="bg-white rounded-2xl p-5 card-shadow border-2 border-emerald-600/30 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-base font-black text-emerald-900 flex items-center gap-2">
-              <span>☁️</span> Google 試算表雙向即時同步（已直接綁定）
+              <span>☁️</span> Google 試算表雙向即時同步（訂單紀錄 ＋ 顧客歷史資料）
             </h3>
             <span id="admin-sync-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">✅ 已綁定同步</span>
           </div>
           <p class="text-xs text-stone-600">
-            系統已直接內建綁定您的 Google Apps Script 試算表連線網址，所有訂單與出貨打勾狀態皆會自動即時寫入雲端試算表：
+            每次下單與出貨勾選都會同步寫入「訂單即時紀錄」並自動更新「顧客歷史資料」工作表：
           </p>
           <div class="flex flex-col sm:flex-row gap-2">
             <input type="url" id="gas-url-input" readonly
@@ -346,15 +360,15 @@
         <!-- KPI Summary Cards -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="bg-white rounded-2xl p-4 card-shadow border border-amber-900/10">
-            <p class="text-xs text-stone-500 font-bold">總訂單筆數</p>
+            <p class="text-xs text-stone-500 font-bold">總寄件筆數</p>
             <p id="kpi-total-orders" class="text-2xl font-black text-[#4A321F] mt-1">0</p>
           </div>
           <div class="bg-white rounded-2xl p-4 card-shadow border border-orange-200">
-            <p class="text-xs text-orange-700 font-bold">⏳ 待出貨訂單 / 箱數</p>
+            <p class="text-xs text-orange-700 font-bold">⏳ 待出貨筆數 / 箱數</p>
             <p id="kpi-pending" class="text-2xl font-black text-[#E67E22] mt-1">0 筆 / 0 箱</p>
           </div>
           <div class="bg-white rounded-2xl p-4 card-shadow border border-emerald-200">
-            <p class="text-xs text-emerald-700 font-bold">✅ 已出貨訂單 / 箱數</p>
+            <p class="text-xs text-emerald-700 font-bold">✅ 已出貨筆數 / 箱數</p>
             <p id="kpi-shipped" class="text-2xl font-black text-emerald-700 mt-1">0 筆 / 0 箱</p>
           </div>
           <div class="bg-white rounded-2xl p-4 card-shadow border border-amber-900/10">
@@ -363,7 +377,7 @@
           </div>
         </div>
 
-        <!-- Prep Summary by Variety & Size -->
+        <!-- Prep Summary -->
         <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10">
           <h3 class="text-base font-black text-[#4A321F] mb-2">📊 待出貨鮮果備貨統計（依品種與規格）</h3>
           <div id="prep-summary" class="flex flex-wrap gap-2 text-xs">
@@ -371,13 +385,23 @@
           </div>
         </div>
 
+        <!-- Customer History Management Table in Admin -->
+        <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-black text-[#4A321F]">👥 顧客歷史資料庫（與試算表「顧客歷史資料」同步）</h3>
+            <span id="admin-customer-count" class="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">共 0 位顧客</span>
+          </div>
+          <div id="admin-customers-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-60 overflow-y-auto pr-1 text-xs">
+          </div>
+        </div>
+
         <!-- Orders Management List -->
         <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <h3 class="text-lg font-black text-[#4A321F]">📋 預訂訂單明細與出貨打勾確認</h3>
+            <h3 class="text-lg font-black text-[#4A321F]">📋 預訂寄件明細與出貨打勾確認</h3>
             <div class="flex flex-wrap items-center gap-2">
               <select id="admin-filter" onchange="renderAdminOrders()" class="px-3 py-1.5 text-xs font-bold border border-stone-300 rounded-lg bg-white">
-                <option value="all">顯示全部訂單</option>
+                <option value="all">顯示全部寄件</option>
                 <option value="pending">僅顯示「待出貨」</option>
                 <option value="shipped">僅顯示「已出貨」</option>
               </select>
@@ -390,9 +414,7 @@
             </div>
           </div>
 
-          <div id="admin-orders-list" class="space-y-3">
-            <!-- Populated by JS -->
-          </div>
+          <div id="admin-orders-list" class="space-y-3"></div>
         </div>
       </div>
     </section>
@@ -401,13 +423,13 @@
 
   <!-- Order Success Modal -->
   <div id="success-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
       <div class="text-center space-y-2">
         <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto text-3xl">🎉</div>
         <h3 class="text-xl font-black text-[#4A321F]">鮮果預訂成功！</h3>
-        <p class="text-xs text-stone-500">園主收到訂單後將依採收進度為您新鮮裝箱出貨</p>
+        <p class="text-xs text-stone-500">已將所有獨立寄送項目寫入雲端試算表，並自動儲存您的歷史聯絡資料</p>
       </div>
-      <div id="modal-order-summary" class="bg-amber-50/80 border border-amber-200 rounded-xl p-4 text-xs space-y-1.5 text-stone-700">
+      <div id="modal-order-summary" class="bg-amber-50/80 border border-amber-200 rounded-xl p-4 text-xs space-y-2 text-stone-700 max-h-72 overflow-y-auto">
       </div>
       <div class="flex gap-2">
         <button onclick="closeSuccessModal(); switchTab('track');" class="flex-1 py-2.5 rounded-xl bg-amber-100 text-amber-900 font-bold text-sm">
@@ -426,13 +448,94 @@
   <script>
     // ==================== 1. CITRUS VARIETIES & HARVEST DATA ====================
     const VARIETIES = [
-      { id: 'ponkan', name: '椪柑', seasonText: '11月中 ~ 12月初', status: '盛產熱銷中', activeMonths: [0,1,2], prices: { '大果': 600, '中果': 500, '小果': 400 } },
-      { id: 'fremont', name: '佛利蒙柑', seasonText: '11月中 ~ 12月初', status: '盛產熱銷中', activeMonths: [0,1,2], prices: { '混和': 600 } },
-      { id: 'sugar', name: '砂糖橘', seasonText: '11月中 ~ 12月初', status: '盛產熱銷中', activeMonths: [0,1,2], prices: { '混和': 600 } },
-      { id: 'emperor', name: '帝王柑', seasonText: '12月初 ~ 12月底', status: '當季採收中', activeMonths: [2,3,4], prices: { '混和': 600 } },
-      { id: 'haili', name: '海梨柑', seasonText: '12月中 ~ 1月中', status: '開放預購中', activeMonths: [3,4,5,6], prices: { '大果': 600, '中果': 500, '小果': 400 } },
-      { id: 'murcott', name: '茂谷柑', seasonText: '1月初 ~ 2月底', status: '年節禮盒預購', activeMonths: [6,7,8,9,10], prices: { '大果': 850, '中果': 750, '小果': 600 } },
-      { id: 'tankan', name: '桶柑', seasonText: '1月初 ~ 2月底', status: '年節禮盒預購', activeMonths: [6,7,8,9,10], prices: { '大果': 650, '中果': 550, '小果': 450 } }
+      {
+        id: 'ponkan',
+        name: '椪柑',
+        description: '',
+        seasonText: '11月中 ~ 12月初',
+        status: '盛產熱銷中',
+        activeMonths: [0,1,2],
+        specs: [
+          { size: '小果', specDetail: '周長23・約4顆/斤', pricePerJin: 30 },
+          { size: '中果', specDetail: '周長25・約3顆/斤', pricePerJin: 40 },
+          { size: '大果', specDetail: '周長27・約2顆/斤', pricePerJin: 50 }
+        ]
+      },
+      {
+        id: 'fremont',
+        name: '佛利蒙柑',
+        description: '兼具濃厚橙香與酸甜層次',
+        seasonText: '11月中 ~ 12月初',
+        status: '盛產熱銷中',
+        activeMonths: [0,1,2],
+        specs: [{ size: '鮮果', specDetail: '產地精選', pricePerJin: 50 }]
+      },
+      {
+        id: 'sugar_yellow',
+        name: '黃皮砂糖橘',
+        description: '果肉細緻多汁，高甜度中帶有微酸，比純甜的綠皮砂糖橘更有酸甜層次',
+        seasonText: '11月中 ~ 12月初',
+        status: '盛產熱銷中',
+        activeMonths: [0,1,2],
+        specs: [{ size: '鮮果', specDetail: '產地精選', pricePerJin: 50 }]
+      },
+      {
+        id: 'sugar_green',
+        name: '綠皮砂糖橘',
+        description: '吃起來如砂糖般純甜香濃',
+        seasonText: '11月中 ~ 12月初',
+        status: '盛產熱銷中',
+        activeMonths: [0,1,2],
+        specs: [{ size: '鮮果', specDetail: '產地精選', pricePerJin: 50 }]
+      },
+      {
+        id: 'emperor',
+        name: '帝王柑',
+        description: '皮薄多汁且幾乎沒有酸味',
+        seasonText: '12月初 ~ 12月底',
+        status: '當季採收中',
+        activeMonths: [2,3,4],
+        specs: [{ size: '鮮果', specDetail: '產地精選', pricePerJin: 50 }]
+      },
+      {
+        id: 'haili',
+        name: '海梨柑',
+        description: '',
+        seasonText: '12月中 ~ 1月中',
+        status: '開放預購中',
+        activeMonths: [3,4,5,6],
+        specs: [
+          { size: '小果', specDetail: '周長21・約5顆/斤', pricePerJin: 30 },
+          { size: '中果', specDetail: '周長23・約4顆/斤', pricePerJin: 35 },
+          { size: '大果', specDetail: '周長25・約3顆/斤', pricePerJin: 40 }
+        ]
+      },
+      {
+        id: 'murcott',
+        name: '茂谷柑',
+        description: '',
+        seasonText: '1月初 ~ 2月底',
+        status: '年節禮盒預購',
+        activeMonths: [6,7,8,9,10],
+        specs: [
+          { size: '小果', specDetail: '周長23・約4顆/斤', pricePerJin: 40 },
+          { size: '中果', specDetail: '周長25・約3顆/斤', pricePerJin: 50 },
+          { size: '大果', specDetail: '周長27・約2顆/斤', pricePerJin: 60 }
+        ]
+      },
+      {
+        id: 'tankan',
+        name: '桶柑',
+        description: '',
+        seasonText: '1月初 ~ 2月底',
+        status: '年節禮盒預購',
+        activeMonths: [6,7,8,9,10],
+        specs: [
+          { size: '小果', specDetail: '周長23・約4顆/斤', pricePerJin: 40 },
+          { size: '中果', specDetail: '周長25・約3顆/斤', pricePerJin: 50 },
+          { size: '大果', specDetail: '周長27・約2顆/斤', pricePerJin: 60 }
+        ]
+      }
     ];
 
     // ==================== 2. TAIWAN 3-DIGIT POSTAL CODES ====================
@@ -461,37 +564,44 @@
       "連江縣": {"南竿鄉":"209","北竿鄉":"210","莒光鄉":"211","東引鄉":"212"}
     };
 
-    // ==================== 3. DIRECT BOUND GOOGLE APPS SCRIPT URL ====================
+    // ==================== 3. STATE & STORAGE ====================
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbw1-WUG0Rlj75CIWPc_OqhP347GjNXpzrO3MiTpHGwWsKGz5YBcoJpaWOW2UyKHaFLvmw/exec';
-    const STORAGE_ORDERS_KEY = 'citrus_king_orders_v2';
+    const STORAGE_ORDERS_KEY = 'citrus_king_orders_v3';
+    const STORAGE_CUSTOMERS_KEY = 'citrus_king_customers_v3';
 
     const BOX_WEIGHTS = [
-      { weight: 10, label: '10斤裝', multiplier: 1.0, bulkDiscount: 0, pickupDiscount: 100 },
-      { weight: 20, label: '20斤裝', multiplier: 2.0, bulkDiscount: 50, pickupDiscount: 200 },
-      { weight: 25, label: '25斤裝', multiplier: 2.5, bulkDiscount: 100, pickupDiscount: 250 }
+      { weight: 10, label: '10斤裝', shippingFee: 100 },
+      { weight: 20, label: '20斤裝', shippingFee: 150 },
+      { weight: 25, label: '25斤裝', shippingFee: 200 }
     ];
 
-    function isSelfPickup() {
-      const checked = document.querySelector('input[name="deliveryMethod"]:checked');
+    // Each cart item is an independent object:
+    // { uid, varietyId, varietyName, size, weight, pricePerJin, qty, destMode: 'default'|'custom'|'pickup', recipientName, recipientPhone, city, district, zipCode, street }
+    let cartItems = [];
+    let orders = [];
+    let customerHistory = [];
+
+    function isDefaultSelfPickup() {
+      const checked = document.querySelector('input[name="defaultDeliveryMethod"]:checked');
       return checked && checked.value === '苗栗獅潭果園自取';
     }
 
-    function calcBoxPricing(base10JinPrice, weight, selfPickup = false) {
-      const cfg = BOX_WEIGHTS.find(w => w.weight === weight) || BOX_WEIGHTS[0];
-      const deliveryPrice = Math.round(base10JinPrice * cfg.multiplier - cfg.bulkDiscount);
-      const pickupOff = selfPickup ? cfg.pickupDiscount : 0;
+    function calcItemPricing(item) {
+      const cfg = BOX_WEIGHTS.find(w => w.weight === item.weight) || BOX_WEIGHTS[0];
+      const fruitUnit = Math.round(item.pricePerJin * item.weight);
+      const isPickup = item.destMode === 'pickup' || (item.destMode === 'default' && isDefaultSelfPickup());
+      const shippingUnit = isPickup ? 0 : cfg.shippingFee;
       return {
-        deliveryPrice,
-        pickupOff,
-        finalUnitPrice: Math.max(0, deliveryPrice - pickupOff),
-        bulkDiscount: cfg.bulkDiscount
+        isPickup,
+        fruitSubtotal: fruitUnit * item.qty,
+        shippingSubtotal: shippingUnit * item.qty,
+        savedShipping: isPickup ? cfg.shippingFee * item.qty : 0,
+        totalSubtotal: (fruitUnit + shippingUnit) * item.qty,
+        shippingUnit
       };
     }
 
-    let cart = {}; // key: "ponkan|大果|10", value: { varietyId, varietyName, size, weight, basePrice, qty }
-    let orders = [];
-
-    function updateSyncBanner(state = 'idle', customMsg = '') {
+    function updateSyncBanner(state = 'idle') {
       const badge = document.getElementById('admin-sync-badge');
       if (!badge) return;
       if (state === 'syncing') {
@@ -506,7 +616,7 @@
       }
     }
 
-    // ==================== 4. RENDER UI ====================
+    // ==================== 4. RENDER VARIETIES & HARVEST ====================
     function renderHarvestTable() {
       const tbody = document.getElementById('harvest-table-body');
       tbody.innerHTML = VARIETIES.map(v => {
@@ -531,24 +641,26 @@
           ? 'bg-orange-100 text-orange-800 border-orange-200'
           : 'bg-amber-50 text-amber-800 border-amber-200';
 
-        const sizeKeys = Object.keys(v.prices);
-        const gridColsClass = sizeKeys.length === 1 ? 'grid-cols-1' : (sizeKeys.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3');
-        const sizesHtml = sizeKeys.map(size => {
-          const qty = Object.values(cart)
-            .filter(item => item.varietyId === v.id && item.size === size)
+        const gridColsClass = v.specs.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3';
+        const sizesHtml = v.specs.map(spec => {
+          const count = cartItems
+            .filter(item => item.varietyId === v.id && item.size === spec.size)
             .reduce((sum, item) => sum + item.qty, 0);
           return `
-            <div class="flex items-center justify-between bg-stone-50 px-3 py-2 rounded-xl border border-stone-200/80">
-              <div>
-                <span class="text-xs font-black text-stone-800">${size}</span>
-                <span class="text-xs text-stone-500 ml-1">NT$${v.prices[size]}/10斤</span>
+            <div class="flex items-center justify-between bg-stone-50 px-3 py-2.5 rounded-xl border border-stone-200/80">
+              <div class="min-w-0 pr-2">
+                <div class="flex items-baseline gap-1.5">
+                  <span class="text-xs font-black text-stone-800">${spec.size}</span>
+                  <span class="text-xs font-black text-[#D35400]">$${spec.pricePerJin}/斤</span>
+                </div>
+                <p class="text-[11px] text-stone-500 mt-0.5">${spec.specDetail}</p>
               </div>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="decrementVarietySize('${v.id}', '${size}')"
-                  class="w-7 h-7 rounded-lg bg-white border border-stone-300 font-bold text-stone-600 hover:bg-stone-100">-</button>
-                <span class="w-6 text-center text-sm font-black text-[#4A321F]">${qty}</span>
-                <button type="button" onclick="updateCart('${v.id}', '${size}', 10, 1)"
-                  class="w-7 h-7 rounded-lg bg-[#E67E22] text-white font-bold hover:bg-[#D35400]">+</button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${count > 0 ? `<span class="text-[11px] font-bold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">${count}箱</span>` : ''}
+                <button type="button" onclick="addIndependentCartItem('${v.id}', '${spec.size}')"
+                  class="px-2.5 py-1.5 rounded-lg bg-[#E67E22] text-white text-xs font-black hover:bg-[#D35400] shadow-sm transition">
+                  + 加入
+                </button>
               </div>
             </div>
           `;
@@ -556,13 +668,14 @@
 
         return `
           <div class="p-4 rounded-xl border border-stone-200 hover:border-amber-400 transition bg-white">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
               <div class="flex items-center gap-2">
                 <h3 class="text-base font-black text-[#4A321F]">${v.name}</h3>
                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${badgeClass}">${v.status}</span>
               </div>
               <span class="text-xs text-stone-500">產期：${v.seasonText}</span>
             </div>
+            ${v.description ? `<p class="text-xs text-amber-900/85 bg-amber-50/80 px-2.5 py-1.5 rounded-lg mb-2.5 leading-relaxed">✨ ${v.description}</p>` : ''}
             <div class="grid ${gridColsClass} gap-2">
               ${sizesHtml}
             </div>
@@ -571,136 +684,335 @@
       }).join('');
     }
 
-    function decrementVarietySize(varietyId, size) {
-      const matchingKeys = Object.keys(cart).filter(k => cart[k].varietyId === varietyId && cart[k].size === size);
-      if (matchingKeys.length === 0) return;
-      const lastKey = matchingKeys[matchingKeys.length - 1];
-      const item = cart[lastKey];
-      updateCart(varietyId, size, item.weight, -1);
-    }
-
-    function updateCart(varietyId, size, weight, delta) {
+    // ==================== 5. INDEPENDENT CART ITEMS MANAGEMENT ====================
+    function addIndependentCartItem(varietyId, size) {
       const variety = VARIETIES.find(v => v.id === varietyId);
       if (!variety) return;
-      const basePrice = variety.prices[size];
-      const key = `${varietyId}|${size}|${weight}`;
-      const currentQty = cart[key] ? cart[key].qty : 0;
-      const nextQty = Math.max(0, currentQty + delta);
+      const spec = variety.specs.find(s => s.size === size);
+      if (!spec) return;
 
-      if (nextQty === 0) {
-        delete cart[key];
-      } else {
-        cart[key] = {
-          key,
-          varietyId,
-          varietyName: variety.name,
-          size,
-          weight,
-          basePrice,
-          qty: nextQty
-        };
-      }
+      const uid = 'ITEM-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+      cartItems.push({
+        uid,
+        varietyId,
+        varietyName: variety.name,
+        size,
+        weight: 10,
+        pricePerJin: spec.pricePerJin,
+        qty: 1,
+        destMode: 'default', // 'default' | 'custom' | 'pickup'
+        recipientName: '',
+        recipientPhone: '',
+        city: '',
+        district: '',
+        zipCode: '',
+        street: ''
+      });
+
+      renderVarietyCards();
+      renderCart();
+      showToast(`🍊 已新增獨立項目：${variety.name}（${size}）`);
+    }
+
+    function removeCartItem(uid) {
+      cartItems = cartItems.filter(i => i.uid !== uid);
       renderVarietyCards();
       renderCart();
     }
 
-    function changeCartItemWeight(oldKey, newWeight) {
-      const oldItem = cart[oldKey];
-      if (!oldItem || oldItem.weight === newWeight) return;
-      const newKey = `${oldItem.varietyId}|${oldItem.size}|${newWeight}`;
-      const existingNewQty = cart[newKey] ? cart[newKey].qty : 0;
-
-      delete cart[oldKey];
-      cart[newKey] = {
-        key: newKey,
-        varietyId: oldItem.varietyId,
-        varietyName: oldItem.varietyName,
-        size: oldItem.size,
-        weight: newWeight,
-        basePrice: oldItem.basePrice,
-        qty: existingNewQty + oldItem.qty
-      };
+    function updateCartItemField(uid, field, value) {
+      const item = cartItems.find(i => i.uid === uid);
+      if (!item) return;
+      item[field] = value;
       renderVarietyCards();
       renderCart();
+    }
+
+    function onItemCityChange(uid, city) {
+      const item = cartItems.find(i => i.uid === uid);
+      if (!item) return;
+      item.city = city;
+      item.district = '';
+      item.zipCode = '';
+      renderCart();
+    }
+
+    function onItemDistrictChange(uid, dist) {
+      const item = cartItems.find(i => i.uid === uid);
+      if (!item) return;
+      item.district = dist;
+      if (item.city && dist && TW_ZIP[item.city] && TW_ZIP[item.city][dist]) {
+        item.zipCode = TW_ZIP[item.city][dist];
+      }
+      renderCart();
+    }
+
+    function onItemStreetInput(uid, rawText) {
+      const item = cartItems.find(i => i.uid === uid);
+      if (!item) return;
+      item.street = rawText;
+      const normalized = rawText.replace(/台/g, '臺');
+      for (const [city, districts] of Object.entries(TW_ZIP)) {
+        if (normalized.includes(city)) {
+          item.city = city;
+          for (const [dist, zip] of Object.entries(districts)) {
+            if (normalized.includes(dist)) {
+              item.district = dist;
+              item.zipCode = zip;
+              renderCart();
+              return;
+            }
+          }
+        }
+      }
+      for (const [city, districts] of Object.entries(TW_ZIP)) {
+        for (const [dist, zip] of Object.entries(districts)) {
+          if (dist.length >= 3 && normalized.includes(dist)) {
+            item.city = city;
+            item.district = dist;
+            item.zipCode = zip;
+            renderCart();
+            return;
+          }
+        }
+      }
+    }
+
+    function applyPastRecipientToItem(uid, encodedJson) {
+      if (!encodedJson) return;
+      const item = cartItems.find(i => i.uid === uid);
+      if (!item) return;
+      try {
+        const rec = JSON.parse(decodeURIComponent(encodedJson));
+        item.recipientName = rec.name || '';
+        item.recipientPhone = rec.phone || '';
+        item.zipCode = rec.zip || '';
+        item.street = rec.address || '';
+        autoDetectZipFromTextForItem(item, item.street);
+        renderCart();
+      } catch (e) {}
+    }
+
+    function autoDetectZipFromTextForItem(item, rawText) {
+      const normalized = String(rawText || '').replace(/台/g, '臺');
+      for (const [city, districts] of Object.entries(TW_ZIP)) {
+        if (normalized.includes(city)) {
+          item.city = city;
+          for (const [dist, zip] of Object.entries(districts)) {
+            if (normalized.includes(dist)) {
+              item.district = dist;
+              if (!item.zipCode) item.zipCode = zip;
+              return;
+            }
+          }
+        }
+      }
+    }
+
+    function getDefaultAddressSummary() {
+      if (isDefaultSelfPickup()) {
+        return '苗栗獅潭果園自取（免運）';
+      }
+      const rName = document.getElementById('default-recipient-name').value.trim() || document.getElementById('buyer-name').value.trim() || '未填收件人';
+      const rPhone = document.getElementById('default-recipient-phone').value.trim() || document.getElementById('buyer-phone').value.trim() || '';
+      const zip = document.getElementById('default-zip').value.trim();
+      const city = document.getElementById('default-city').value;
+      const dist = document.getElementById('default-district').value;
+      const street = document.getElementById('default-address').value.trim();
+      const fullAddr = street.startsWith(city) ? street : `${city}${dist}${street}`;
+      return `${rName} ${rPhone ? `(${rPhone})` : ''} ${zip ? `[${zip}] ` : ''}${fullAddr || '（請於上方填寫預設地址）'}`;
+    }
+
+    function getCurrentBuyerPastRecipients() {
+      const phone = normalizePhone(document.getElementById('buyer-phone').value.trim());
+      const name = document.getElementById('buyer-name').value.trim();
+      const found = customerHistory.find(c => (phone && c.buyerPhone === phone) || (name && c.buyerName === name));
+      return (found && Array.isArray(found.recipients)) ? found.recipients : [];
     }
 
     function renderCart() {
       const listEl = document.getElementById('cart-list');
       const boxesEl = document.getElementById('cart-total-boxes');
       const amountEl = document.getElementById('cart-total-amount');
-      const pickupSummaryRow = document.getElementById('pickup-discount-summary');
-      const pickupDiscountEl = document.getElementById('pickup-discount-amount');
+      const breakdownEl = document.getElementById('cart-breakdown');
+      const fruitSubEl = document.getElementById('cart-fruit-subtotal');
+      const shippingTotalEl = document.getElementById('cart-shipping-total');
+      const pickupRow = document.getElementById('cart-pickup-row');
+      const pickupSavedEl = document.getElementById('cart-pickup-saved');
 
-      const items = Object.values(cart);
-      const selfPickup = isSelfPickup();
-
-      if (items.length === 0) {
-        listEl.innerHTML = `<div class="text-center py-6 text-stone-400 text-sm border border-dashed border-stone-200 rounded-xl">尚未選擇任何柑橘，請從左側點選「+」加入箱數</div>`;
+      if (cartItems.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-6 text-stone-400 text-sm border border-dashed border-stone-200 rounded-xl">尚未選擇任何柑橘，請從左側點選「+ 加入」新增獨立項目</div>`;
         boxesEl.textContent = '共 0 箱';
         amountEl.textContent = 'NT$ 0';
-        pickupSummaryRow.classList.add('hidden');
+        breakdownEl.classList.add('hidden');
         return;
       }
 
       let totalBoxes = 0;
+      let totalFruit = 0;
+      let totalShipping = 0;
+      let totalSavedShipping = 0;
       let totalAmount = 0;
-      let totalPickupSaved = 0;
 
-      listEl.innerHTML = items.map(item => {
-        const pricing = calcBoxPricing(item.basePrice, item.weight, selfPickup);
-        const sub = item.qty * pricing.finalUnitPrice;
+      const defaultSummary = getDefaultAddressSummary();
+      const pastRecipients = getCurrentBuyerPastRecipients();
+
+      listEl.innerHTML = cartItems.map((item, idx) => {
+        const pricing = calcItemPricing(item);
         totalBoxes += item.qty;
-        totalAmount += sub;
-        totalPickupSaved += item.qty * pricing.pickupOff;
+        totalFruit += pricing.fruitSubtotal;
+        totalShipping += pricing.shippingSubtotal;
+        totalSavedShipping += pricing.savedShipping;
+        totalAmount += pricing.totalSubtotal;
 
         const weightBtns = BOX_WEIGHTS.map(w => {
           const active = w.weight === item.weight;
-          return `<button type="button" onclick="changeCartItemWeight('${item.key}', ${w.weight})"
+          return `<button type="button" onclick="updateCartItemField('${item.uid}', 'weight', ${w.weight})"
             class="px-2 py-0.5 rounded text-[11px] font-bold border transition ${active ? 'bg-[#4A321F] text-[#F3D878] border-[#4A321F]' : 'bg-white text-stone-600 border-stone-300 hover:bg-amber-100'}">${w.weight}斤</button>`;
         }).join('');
 
+        // Destination mode selector buttons
+        const destOptions = [
+          { mode: 'default', label: '同預設地址' },
+          { mode: 'custom', label: '分別輸入寄送單位' },
+          { mode: 'pickup', label: '果園自取(免運)' }
+        ];
+        const destBtns = destOptions.map(opt => {
+          const active = item.destMode === opt.mode;
+          return `<button type="button" onclick="updateCartItemField('${item.uid}', 'destMode', '${opt.mode}')"
+            class="px-2 py-1 rounded-lg text-[11px] font-bold border transition ${active ? 'bg-[#E67E22] text-white border-[#E67E22]' : 'bg-white text-stone-700 border-stone-300 hover:bg-orange-50'}">${opt.label}</button>`;
+        }).join('');
+
+        // Build city & district options for custom mode
+        let customDestHtml = '';
+        if (item.destMode === 'default') {
+          customDestHtml = `
+            <div class="bg-white/90 border border-amber-200/80 rounded-lg px-2.5 py-1.5 text-[11px] text-stone-700">
+              <span class="font-bold text-amber-900">📍 寄送至：</span>${defaultSummary}
+            </div>
+          `;
+        } else if (item.destMode === 'pickup') {
+          customDestHtml = `
+            <div class="bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-[11px] text-emerald-900 font-bold">
+              🏡 苗栗獅潭果園自取（已扣除運費）
+            </div>
+          `;
+        } else {
+          const cityOptions = ['<option value="">縣市</option>']
+            .concat(Object.keys(TW_ZIP).map(c => `<option value="${c}" ${item.city === c ? 'selected' : ''}>${c}</option>`))
+            .join('');
+          const distList = (item.city && TW_ZIP[item.city]) ? Object.keys(TW_ZIP[item.city]) : [];
+          const distOptions = ['<option value="">鄉鎮市區</option>']
+            .concat(distList.map(d => `<option value="${d}" ${item.district === d ? 'selected' : ''}>${d}</option>`))
+            .join('');
+
+          const pastRecSelect = pastRecipients.length > 0 ? `
+            <select onchange="applyPastRecipientToItem('${item.uid}', this.value)"
+              class="w-full px-2 py-1 text-[11px] border border-amber-300 rounded-lg bg-amber-50 text-amber-950 font-bold">
+              <option value="">📋 快速帶入此訂購人曾寄過的收件單位...</option>
+              ${pastRecipients.map(r => `<option value="${encodeURIComponent(JSON.stringify(r))}">${r.name}（${r.phone}）- ${r.zip || ''}${r.address}</option>`).join('')}
+            </select>
+          ` : '';
+
+          customDestHtml = `
+            <div class="bg-white border border-orange-200 rounded-xl p-2.5 space-y-2">
+              ${pastRecSelect}
+              <div class="grid grid-cols-2 gap-1.5">
+                <input type="text" required value="${escapeHtml(item.recipientName)}" placeholder="收件單位 / 姓名 *"
+                  onchange="updateCartItemField('${item.uid}', 'recipientName', this.value)"
+                  class="px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-orange-500">
+                <input type="tel" required value="${escapeHtml(item.recipientPhone)}" placeholder="收件電話 *"
+                  onchange="updateCartItemField('${item.uid}', 'recipientPhone', this.value)"
+                  class="px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-orange-500">
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <select onchange="onItemCityChange('${item.uid}', this.value)"
+                  class="px-2 py-1.5 text-xs border border-stone-300 rounded-lg bg-white">
+                  ${cityOptions}
+                </select>
+                <select onchange="onItemDistrictChange('${item.uid}', this.value)"
+                  class="px-2 py-1.5 text-xs border border-stone-300 rounded-lg bg-white">
+                  ${distOptions}
+                </select>
+                <input type="text" value="${escapeHtml(item.zipCode)}" placeholder="3碼區號" maxlength="6"
+                  onchange="updateCartItemField('${item.uid}', 'zipCode', this.value)"
+                  class="px-2 py-1.5 text-xs font-bold text-center bg-amber-50 border border-amber-300 rounded-lg text-amber-900">
+              </div>
+              <input type="text" required value="${escapeHtml(item.street)}" placeholder="詳細寄送地址（路街巷弄號樓） *"
+                onchange="onItemStreetInput('${item.uid}', this.value)"
+                class="w-full px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-orange-500">
+            </div>
+          `;
+        }
+
         return `
-          <div class="bg-amber-50/70 px-3 py-2.5 rounded-xl border border-amber-200/80 text-xs space-y-2">
+          <div class="bg-amber-50/70 p-3 rounded-xl border border-amber-200/90 text-xs space-y-2">
+            <!-- Header Row -->
             <div class="flex items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1">
-                <span class="font-black text-[#4A321F]">${item.varietyName}</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#4A321F] text-[#F3D878] text-[10px] font-black">#${idx + 1}</span>
+                <span class="font-black text-[#4A321F] text-sm">${item.varietyName}</span>
                 <span class="px-1.5 py-0.5 rounded bg-white border border-amber-200 font-bold text-amber-900">${item.size}</span>
-                ${pricing.bulkDiscount > 0 ? `<span class="text-[10px] font-bold text-amber-800 bg-amber-200/70 px-1.5 py-0.5 rounded">大箱折$${pricing.bulkDiscount}</span>` : ''}
-                ${pricing.pickupOff > 0 ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">自取減$${pricing.pickupOff}</span>` : ''}
+                ${pricing.isPickup
+                  ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">自取免運</span>`
+                  : `<span class="text-[10px] font-bold text-amber-800 bg-amber-200/60 px-1.5 py-0.5 rounded">+運$${pricing.shippingUnit}/箱</span>`
+                }
               </div>
-              <span class="font-black text-stone-800 shrink-0">NT$ ${sub.toLocaleString()}</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-black text-stone-800 text-sm">NT$ ${pricing.totalSubtotal.toLocaleString()}</span>
+                <button type="button" onclick="removeCartItem('${item.uid}')" title="刪除此項目"
+                  class="text-stone-400 hover:text-red-600 font-bold px-1">✕</button>
+              </div>
             </div>
-            <div class="flex items-center justify-between gap-2 pt-1 border-t border-amber-200/50">
+
+            <!-- Weight & Quantity Row -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-amber-200/50">
               <div class="flex items-center gap-1">
                 ${weightBtns}
               </div>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="updateCart('${item.varietyId}', '${item.size}', ${item.weight}, -1)"
+                <button type="button" onclick="updateCartItemField('${item.uid}', 'qty', Math.max(1, ${item.qty} - 1))"
                   class="w-6 h-6 rounded bg-white border border-stone-300 font-bold text-stone-600 hover:bg-stone-100">-</button>
                 <span class="w-5 text-center font-black text-[#4A321F]">${item.qty}</span>
-                <button type="button" onclick="updateCart('${item.varietyId}', '${item.size}', ${item.weight}, 1)"
+                <button type="button" onclick="updateCartItemField('${item.uid}', 'qty', ${item.qty} + 1)"
                   class="w-6 h-6 rounded bg-[#E67E22] text-white font-bold hover:bg-[#D35400]">+</button>
                 <span class="text-[11px] text-stone-500">箱</span>
               </div>
+            </div>
+
+            <!-- Destination Mode Switcher -->
+            <div class="pt-1 border-t border-amber-200/50 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="text-[11px] font-bold text-stone-600 mr-1">配送：</span>
+                ${destBtns}
+              </div>
+              ${customDestHtml}
             </div>
           </div>
         `;
       }).join('');
 
-      if (selfPickup && totalPickupSaved > 0) {
-        pickupSummaryRow.classList.remove('hidden');
-        pickupDiscountEl.textContent = `- NT$ ${totalPickupSaved.toLocaleString()}`;
+      breakdownEl.classList.remove('hidden');
+      fruitSubEl.textContent = `NT$ ${totalFruit.toLocaleString()}`;
+      shippingTotalEl.textContent = `+ NT$ ${totalShipping.toLocaleString()}`;
+      if (totalSavedShipping > 0) {
+        pickupRow.classList.remove('hidden');
+        pickupSavedEl.textContent = `省 NT$ ${totalSavedShipping.toLocaleString()}`;
       } else {
-        pickupSummaryRow.classList.add('hidden');
+        pickupRow.classList.add('hidden');
       }
 
-      boxesEl.textContent = `共 ${totalBoxes} 箱`;
+      boxesEl.textContent = `共 ${totalBoxes} 箱（${cartItems.length} 件）`;
       amountEl.textContent = `NT$ ${totalAmount.toLocaleString()}`;
     }
 
-    // ==================== 5. POSTAL CODE & ADDRESS HELPERS ====================
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // ==================== 6. BUYER HISTORY & POSTAL CODE HELPERS ====================
     function initCityDropdown() {
-      const citySelect = document.getElementById('addr-city');
+      const citySelect = document.getElementById('default-city');
       Object.keys(TW_ZIP).forEach(city => {
         const opt = document.createElement('option');
         opt.value = city;
@@ -709,11 +1021,11 @@
       });
     }
 
-    function onCityChange() {
-      const city = document.getElementById('addr-city').value;
-      const distSelect = document.getElementById('addr-district');
+    function onCityChange(prefix) {
+      const city = document.getElementById(`${prefix}-city`).value;
+      const distSelect = document.getElementById(`${prefix}-district`);
       distSelect.innerHTML = '<option value="">選擇區域</option>';
-      document.getElementById('zip-code').value = '';
+      document.getElementById(`${prefix}-zip`).value = '';
 
       if (city && TW_ZIP[city]) {
         Object.keys(TW_ZIP[city]).forEach(dist => {
@@ -723,39 +1035,40 @@
           distSelect.appendChild(opt);
         });
       }
+      renderCart();
     }
 
-    function onDistrictChange() {
-      const city = document.getElementById('addr-city').value;
-      const dist = document.getElementById('addr-district').value;
+    function onDistrictChange(prefix) {
+      const city = document.getElementById(`${prefix}-city`).value;
+      const dist = document.getElementById(`${prefix}-district`).value;
       if (city && dist && TW_ZIP[city] && TW_ZIP[city][dist]) {
-        document.getElementById('zip-code').value = TW_ZIP[city][dist];
+        document.getElementById(`${prefix}-zip`).value = TW_ZIP[city][dist];
       }
+      renderCart();
     }
 
-    function autoDetectZipFromText(rawText) {
+    function autoDetectZipFromText(rawText, prefix) {
       const normalized = rawText.replace(/台/g, '臺');
       for (const [city, districts] of Object.entries(TW_ZIP)) {
         if (normalized.includes(city)) {
-          document.getElementById('addr-city').value = city;
-          onCityChange();
+          document.getElementById(`${prefix}-city`).value = city;
+          onCityChange(prefix);
           for (const [dist, zip] of Object.entries(districts)) {
             if (normalized.includes(dist)) {
-              document.getElementById('addr-district').value = dist;
-              document.getElementById('zip-code').value = zip;
+              document.getElementById(`${prefix}-district`).value = dist;
+              document.getElementById(`${prefix}-zip`).value = zip;
               return;
             }
           }
         }
       }
-      // Fallback: match unique district name directly
       for (const [city, districts] of Object.entries(TW_ZIP)) {
         for (const [dist, zip] of Object.entries(districts)) {
           if (dist.length >= 3 && normalized.includes(dist)) {
-            document.getElementById('addr-city').value = city;
-            onCityChange();
-            document.getElementById('addr-district').value = dist;
-            document.getElementById('zip-code').value = zip;
+            document.getElementById(`${prefix}-city`).value = city;
+            onCityChange(prefix);
+            document.getElementById(`${prefix}-district`).value = dist;
+            document.getElementById(`${prefix}-zip`).value = zip;
             return;
           }
         }
@@ -765,41 +1078,158 @@
     function syncSameAsBuyer() {
       const checked = document.getElementById('same-as-buyer').checked;
       if (checked) {
-        document.getElementById('recipient-name').value = document.getElementById('buyer-name').value;
-        document.getElementById('recipient-phone').value = document.getElementById('buyer-phone').value;
-      }
-    }
-
-    function toggleDeliveryFields() {
-      const method = document.querySelector('input[name="deliveryMethod"]:checked').value;
-      const shippingBox = document.getElementById('shipping-fields');
-      const pickupBox = document.getElementById('pickup-info');
-      const reqFields = ['recipient-name', 'recipient-phone', 'shipping-address'];
-
-      if (method === '宅配寄送') {
-        shippingBox.classList.remove('hidden');
-        pickupBox.classList.add('hidden');
-        reqFields.forEach(id => document.getElementById(id).required = true);
-      } else {
-        shippingBox.classList.add('hidden');
-        pickupBox.classList.remove('hidden');
-        reqFields.forEach(id => document.getElementById(id).required = false);
+        document.getElementById('default-recipient-name').value = document.getElementById('buyer-name').value;
+        document.getElementById('default-recipient-phone').value = document.getElementById('buyer-phone').value;
       }
       renderCart();
     }
 
-    // ==================== 6. ORDER SUBMISSION & CLOUD SYNC ====================
+    function onBuyerInputChange() {
+      syncSameAsBuyer();
+    }
+
+    function onBuyerPhoneInput(val) {
+      syncSameAsBuyer();
+      const norm = normalizePhone(val);
+      if (norm.length >= 9) {
+        const match = customerHistory.find(c => c.buyerPhone === norm);
+        if (match) {
+          document.getElementById('customer-history-select').value = match.buyerPhone;
+          applyCustomerHistory(match.buyerPhone, true);
+        }
+      }
+    }
+
+    function toggleDefaultDeliveryFields() {
+      const pickup = isDefaultSelfPickup();
+      document.getElementById('default-shipping-fields').classList.toggle('hidden', pickup);
+      document.getElementById('default-pickup-info').classList.toggle('hidden', !pickup);
+      renderCart();
+    }
+
+    function renderCustomerHistoryDropdown() {
+      const select = document.getElementById('customer-history-select');
+      const badge = document.getElementById('history-count-badge');
+      badge.textContent = `已建立 ${customerHistory.length} 筆客戶資料`;
+
+      const currentVal = select.value;
+      select.innerHTML = `<option value="">-- 點此選取歷史訂購人資料（共 ${customerHistory.length} 位） --</option>` +
+        customerHistory.map(c => {
+          const label = `${c.buyerName}（${c.buyerPhone}）${c.defaultAddress ? ' - ' + c.defaultAddress.slice(0, 14) : ''}`;
+          return `<option value="${escapeHtml(c.buyerPhone)}">${escapeHtml(label)}</option>`;
+        }).join('');
+      if (currentVal) select.value = currentVal;
+    }
+
+    function applyCustomerHistory(phoneKey, silent = false) {
+      if (!phoneKey) return;
+      const cust = customerHistory.find(c => c.buyerPhone === phoneKey);
+      if (!cust) return;
+
+      document.getElementById('buyer-name').value = cust.buyerName || '';
+      document.getElementById('buyer-phone').value = cust.buyerPhone || '';
+
+      const method = cust.defaultDeliveryMethod || '宅配寄送';
+      const radio = document.querySelector(`input[name="defaultDeliveryMethod"][value="${method}"]`);
+      if (radio) {
+        radio.checked = true;
+        toggleDefaultDeliveryFields();
+      }
+
+      document.getElementById('default-recipient-name').value = cust.defaultRecipientName || cust.buyerName || '';
+      document.getElementById('default-recipient-phone').value = cust.defaultRecipientPhone || cust.buyerPhone || '';
+      document.getElementById('same-as-buyer').checked = (document.getElementById('default-recipient-name').value === cust.buyerName);
+
+      if (cust.defaultAddress) {
+        document.getElementById('default-address').value = cust.defaultAddress;
+        autoDetectZipFromText(cust.defaultAddress, 'default');
+      }
+      if (cust.defaultZip) {
+        document.getElementById('default-zip').value = cust.defaultZip;
+      }
+
+      renderCart();
+      if (!silent) showToast(`✅ 已快速帶入「${cust.buyerName}」的歷史訂購與地址資料！`);
+    }
+
+    function clearBuyerForm() {
+      document.getElementById('customer-history-select').value = '';
+      document.getElementById('buyer-name').value = '';
+      document.getElementById('buyer-phone').value = '';
+      document.getElementById('default-recipient-name').value = '';
+      document.getElementById('default-recipient-phone').value = '';
+      document.getElementById('default-city').value = '';
+      document.getElementById('default-district').innerHTML = '<option value="">選擇區域</option>';
+      document.getElementById('default-zip').value = '';
+      document.getElementById('default-address').value = '';
+      renderCart();
+    }
+
+    function rebuildCustomerHistoryFromOrders() {
+      const map = new Map();
+      // Preserve any existing cloud-loaded customers first
+      customerHistory.forEach(c => {
+        if (c.buyerPhone) map.set(c.buyerPhone, { ...c, recipients: Array.isArray(c.recipients) ? [...c.recipients] : [] });
+      });
+
+      // Merge from orders (oldest to newest so latest default address wins)
+      [...orders].reverse().forEach(o => {
+        const phone = normalizePhone(o.buyerPhone);
+        if (!phone) return;
+        const existing = map.get(phone) || {
+          customerId: 'CUST-' + phone.slice(-4),
+          buyerName: o.buyerName,
+          buyerPhone: phone,
+          defaultDeliveryMethod: o.deliveryMethod || '宅配寄送',
+          defaultRecipientName: o.recipientName || o.buyerName,
+          defaultRecipientPhone: normalizePhone(o.recipientPhone) || phone,
+          defaultZip: o.zipCode || '',
+          defaultAddress: o.address || '',
+          recipients: [],
+          lastOrderTime: o.orderTime || ''
+        };
+
+        existing.buyerName = o.buyerName || existing.buyerName;
+        existing.defaultDeliveryMethod = o.deliveryMethod || existing.defaultDeliveryMethod;
+        existing.lastOrderTime = o.orderTime || existing.lastOrderTime;
+
+        if (o.deliveryMethod === '宅配寄送' && o.address) {
+          existing.defaultRecipientName = o.recipientName || o.buyerName;
+          existing.defaultRecipientPhone = normalizePhone(o.recipientPhone) || phone;
+          existing.defaultZip = o.zipCode || existing.defaultZip;
+          existing.defaultAddress = o.address;
+
+          const recKey = `${existing.defaultRecipientName}|${existing.defaultAddress}`;
+          if (!existing.recipients.some(r => `${r.name}|${r.address}` === recKey)) {
+            existing.recipients.push({
+              name: existing.defaultRecipientName,
+              phone: existing.defaultRecipientPhone,
+              zip: existing.defaultZip,
+              address: existing.defaultAddress
+            });
+          }
+        }
+        map.set(phone, existing);
+      });
+
+      customerHistory = Array.from(map.values());
+      localStorage.setItem(STORAGE_CUSTOMERS_KEY, JSON.stringify(customerHistory));
+      renderCustomerHistoryDropdown();
+      renderAdminCustomers();
+    }
+
+    // ==================== 7. SUBMIT ORDER & SYNC ====================
     function formatNow() {
       const d = new Date();
       const pad = n => String(n).padStart(2, '0');
       return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
-    function generateOrderId() {
+    function generateOrderId(suffixIndex = '') {
       const d = new Date();
       const pad = n => String(n).padStart(2, '0');
       const rand = Math.floor(100 + Math.random() * 900);
-      return `ORD-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${rand}`;
+      return `ORD-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${rand}${suffixIndex ? '-' + suffixIndex : ''}`;
     }
 
     function normalizePhone(raw) {
@@ -810,98 +1240,135 @@
 
     async function submitOrder(e) {
       e.preventDefault();
-      const items = Object.values(cart);
-      if (items.length === 0) {
-        showToast('⚠️ 請至少選擇 1 箱柑橘再送出預訂！');
+      if (cartItems.length === 0) {
+        showToast('⚠️ 請至少新增 1 筆柑橘項目再送出預訂！');
         return;
       }
 
-      const method = document.querySelector('input[name="deliveryMethod"]:checked').value;
-      const selfPickup = method === '苗栗獅潭果園自取';
       const buyerName = document.getElementById('buyer-name').value.trim();
       const buyerPhone = normalizePhone(document.getElementById('buyer-phone').value.trim());
-
-      let recipientName = buyerName;
-      let recipientPhone = buyerPhone;
-      let zipCode = '354';
-      let fullAddress = '苗栗縣獅潭鄉新店村156之2號（果園自取）';
-
-      if (!selfPickup) {
-        recipientName = document.getElementById('recipient-name').value.trim();
-        recipientPhone = normalizePhone(document.getElementById('recipient-phone').value.trim());
-        zipCode = document.getElementById('zip-code').value.trim();
-        const city = document.getElementById('addr-city').value;
-        const dist = document.getElementById('addr-district').value;
-        const street = document.getElementById('shipping-address').value.trim();
-        fullAddress = street.startsWith(city) ? street : `${city}${dist}${street}`;
+      if (!buyerName || !buyerPhone) {
+        showToast('⚠️ 請填寫訂購人姓名與電話！');
+        return;
       }
 
-      const totalBoxes = items.reduce((sum, i) => sum + i.qty, 0);
-      const totalAmount = items.reduce((sum, i) => {
-        const pricing = calcBoxPricing(i.basePrice, i.weight, selfPickup);
-        return sum + i.qty * pricing.finalUnitPrice;
-      }, 0);
-      const itemsText = items.map(i => `${i.varietyName}(${i.size}-${i.weight}斤裝)x${i.qty}`).join(', ');
+      // Resolve each independent cart item into its own shipping record
+      const defaultIsPickup = isDefaultSelfPickup();
+      const defRecName = document.getElementById('default-recipient-name').value.trim() || buyerName;
+      const defRecPhone = normalizePhone(document.getElementById('default-recipient-phone').value.trim()) || buyerPhone;
+      const defZip = document.getElementById('default-zip').value.trim();
+      const defCity = document.getElementById('default-city').value;
+      const defDist = document.getElementById('default-district').value;
+      const defStreet = document.getElementById('default-address').value.trim();
+      const defFullAddr = defStreet.startsWith(defCity) ? defStreet : `${defCity}${defDist}${defStreet}`;
 
-      const newOrder = {
-        orderId: generateOrderId(),
-        orderTime: formatNow(),
-        buyerName,
-        buyerPhone,
-        deliveryMethod: method,
-        recipientName,
-        recipientPhone,
-        zipCode,
-        address: fullAddress,
-        itemsText,
-        totalBoxes,
-        totalAmount,
-        note: document.getElementById('order-note').value.trim(),
-        status: '待出貨',
-        shippedTime: ''
-      };
+      const resolvedOrders = [];
+      const nowStr = formatNow();
+      const orderNote = document.getElementById('order-note').value.trim();
+
+      for (let idx = 0; idx < cartItems.length; idx++) {
+        const item = cartItems[idx];
+        const pricing = calcItemPricing(item);
+        let deliveryMethod = '宅配寄送';
+        let recipientName = buyerName;
+        let recipientPhone = buyerPhone;
+        let zipCode = '354';
+        let address = '苗栗縣獅潭鄉新店村156之2號（果園自取）';
+
+        if (item.destMode === 'pickup' || (item.destMode === 'default' && defaultIsPickup)) {
+          deliveryMethod = '苗栗獅潭果園自取';
+        } else if (item.destMode === 'default') {
+          if (!defFullAddr) {
+            showToast('⚠️ 請填寫「預設收件地址」，或將項目切換為「分別輸入寄送單位」');
+            return;
+          }
+          recipientName = defRecName;
+          recipientPhone = defRecPhone;
+          zipCode = defZip;
+          address = defFullAddr;
+        } else {
+          // custom recipient/address
+          const cAddr = item.street.startsWith(item.city) ? item.street : `${item.city}${item.district}${item.street}`;
+          if (!item.recipientName.trim() || !item.recipientPhone.trim() || !cAddr.trim()) {
+            showToast(`⚠️ 請完整填寫第 #${idx + 1} 項「${item.varietyName}」的寄送單位與地址`);
+            return;
+          }
+          recipientName = item.recipientName.trim();
+          recipientPhone = normalizePhone(item.recipientPhone.trim());
+          zipCode = item.zipCode.trim();
+          address = cAddr.trim();
+        }
+
+        const suffix = cartItems.length > 1 ? String(idx + 1) : '';
+        resolvedOrders.push({
+          orderId: generateOrderId(suffix),
+          orderTime: nowStr,
+          buyerName,
+          buyerPhone,
+          deliveryMethod,
+          recipientName,
+          recipientPhone,
+          zipCode,
+          address,
+          itemsText: `${item.varietyName}(${item.size}-${item.weight}斤裝)x${item.qty}`,
+          totalBoxes: item.qty,
+          totalAmount: pricing.totalSubtotal,
+          note: orderNote,
+          status: '待出貨',
+          shippedTime: ''
+        });
+      }
 
       const btn = document.getElementById('submit-btn');
       btn.disabled = true;
-      btn.textContent = '訂單傳送中...';
+      btn.textContent = '訂單傳送並更新歷史資料中...';
 
-      // Save locally first
-      orders.unshift(newOrder);
+      // Save locally & update customer history
+      resolvedOrders.slice().reverse().forEach(o => orders.unshift(o));
       localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
+      rebuildCustomerHistoryFromOrders();
 
-      // Sync directly to Google Sheets
+      const customerProfile = customerHistory.find(c => c.buyerPhone === buyerPhone);
+
+      // Sync each order + customer history to Google Sheets
       try {
         updateSyncBanner('syncing');
-        await fetch(GAS_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'create', order: newOrder })
-        });
-        updateSyncBanner('idle', '訂單已成功寫入 Google 雲端試算表！');
+        for (const o of resolvedOrders) {
+          await fetch(GAS_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'create', order: o, customer: customerProfile })
+          });
+        }
+        updateSyncBanner('idle');
       } catch (err) {
         console.error(err);
-        updateSyncBanner('error', '雲端寫入異常，訂單已先備份於本機');
+        updateSyncBanner('error');
       }
 
       btn.disabled = false;
       btn.innerHTML = '<span>🍊</span> 確認送出鮮果預訂';
 
-      // Show confirmation modal
+      // Render confirmation modal
+      const grandBoxes = resolvedOrders.reduce((s, o) => s + o.totalBoxes, 0);
+      const grandTotal = resolvedOrders.reduce((s, o) => s + o.totalAmount, 0);
       document.getElementById('modal-order-summary').innerHTML = `
-        <p><strong>訂單編號：</strong>${newOrder.orderId}</p>
-        <p><strong>訂購人：</strong>${newOrder.buyerName}（${newOrder.buyerPhone}）</p>
-        <p><strong>寄送方式：</strong>${newOrder.deliveryMethod}</p>
-        <p><strong>收件資訊：</strong>${newOrder.recipientName} / ${newOrder.recipientPhone}</p>
-        <p><strong>寄送地址：</strong>${newOrder.zipCode ? `[${newOrder.zipCode}] ` : ''}${newOrder.address}</p>
-        <p><strong>訂購明細：</strong>${newOrder.itemsText}</p>
-        <p><strong>合計：</strong>${newOrder.totalBoxes} 箱 ／ 預估 NT$ ${newOrder.totalAmount.toLocaleString()}</p>
+        <p><strong>訂購人：</strong>${buyerName}（${buyerPhone}）</p>
+        <p><strong>共成立 ${resolvedOrders.length} 筆獨立寄件單（合計 ${grandBoxes} 箱 ／ 預估 NT$ ${grandTotal.toLocaleString()}）：</strong></p>
+        <div class="space-y-1.5 pt-1">
+          ${resolvedOrders.map((o, i) => `
+            <div class="bg-white p-2 rounded-lg border border-amber-200">
+              <p class="font-bold text-[#4A321F]">#${i + 1} [${o.orderId}] ${o.itemsText} — NT$ ${o.totalAmount.toLocaleString()}</p>
+              <p class="text-stone-600">收件：${o.recipientName}（${o.recipientPhone}）｜${o.zipCode ? `[${o.zipCode}] ` : ''}${o.address}</p>
+            </div>
+          `).join('')}
+        </div>
       `;
       document.getElementById('success-modal').classList.remove('hidden');
       document.getElementById('track-query').value = buyerPhone;
 
-      // Reset cart
-      cart = {};
+      cartItems = [];
       renderVarietyCards();
       renderCart();
       document.getElementById('order-note').value = '';
@@ -912,10 +1379,15 @@
     }
 
     async function syncFromCloud(showNotification = false) {
-      const cached = localStorage.getItem(STORAGE_ORDERS_KEY);
-      if (cached) {
-        try { orders = JSON.parse(cached); } catch (e) {}
+      const cachedOrders = localStorage.getItem(STORAGE_ORDERS_KEY);
+      if (cachedOrders) {
+        try { orders = JSON.parse(cachedOrders); } catch (e) {}
       }
+      const cachedCust = localStorage.getItem(STORAGE_CUSTOMERS_KEY);
+      if (cachedCust) {
+        try { customerHistory = JSON.parse(cachedCust); } catch (e) {}
+      }
+      rebuildCustomerHistoryFromOrders();
 
       try {
         updateSyncBanner('syncing');
@@ -928,7 +1400,21 @@
             recipientPhone: normalizePhone(o.recipientPhone) || String(o.recipientPhone || '')
           })).reverse();
           localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
-          updateSyncBanner('idle', `已直接綁定 Google 雲端試算表（目前共 ${orders.length} 筆訂單）`);
+
+          if (Array.isArray(json.customers)) {
+            json.customers.forEach(c => {
+              const phone = normalizePhone(c.buyerPhone);
+              if (phone && !customerHistory.some(x => x.buyerPhone === phone)) {
+                customerHistory.push({
+                  ...c,
+                  buyerPhone: phone,
+                  recipients: Array.isArray(c.recipients) ? c.recipients : []
+                });
+              }
+            });
+          }
+          rebuildCustomerHistoryFromOrders();
+          updateSyncBanner('idle');
           if (showNotification) showToast('✅ 已與 Google 試算表完成最新同步！');
         }
       } catch (err) {
@@ -943,7 +1429,7 @@
       }
     }
 
-    // ==================== 7. CUSTOMER TRACKING ====================
+    // ==================== 8. CUSTOMER TRACKING ====================
     function searchCustomerOrders() {
       const rawQ = document.getElementById('track-query').value.trim().toLowerCase();
       const digitsQ = rawQ.replace(/\D/g, '').replace(/^0+/, '');
@@ -977,7 +1463,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span class="text-xs font-mono text-stone-400">${o.orderId}</span>
-                <h3 class="text-base font-black text-[#4A321F]">${o.buyerName} 訂購的鮮果</h3>
+                <h3 class="text-base font-black text-[#4A321F]">${o.buyerName} 訂購 → 收件：${o.recipientName}</h3>
               </div>
               ${isShipped
                 ? `<span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">✅ 園主已確認出貨（${o.shippedTime || '已寄出'}）</span>`
@@ -995,7 +1481,7 @@
       }).join('');
     }
 
-    // ==================== 8. ADMIN DASHBOARD & CHECKBOX SHIPMENT ====================
+    // ==================== 9. ADMIN DASHBOARD ====================
     function loginAdmin() {
       const pw = document.getElementById('admin-password').value.trim();
       if (pw === '932298') {
@@ -1012,6 +1498,28 @@
       navigator.clipboard.writeText(baseUrl).then(() => {
         showToast('✅ 已複製預訂網頁分享連結！');
       });
+    }
+
+    function renderAdminCustomers() {
+      const countEl = document.getElementById('admin-customer-count');
+      const listEl = document.getElementById('admin-customers-list');
+      if (!countEl || !listEl) return;
+
+      countEl.textContent = `共 ${customerHistory.length} 位顧客`;
+      if (customerHistory.length === 0) {
+        listEl.innerHTML = `<div class="text-stone-400 col-span-2 text-center py-4">尚無顧客歷史資料</div>`;
+        return;
+      }
+
+      listEl.innerHTML = customerHistory.map(c => `
+        <div class="p-3 rounded-xl border border-stone-200 bg-amber-50/30 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-[#4A321F]">${escapeHtml(c.buyerName)}（${escapeHtml(c.buyerPhone)}）</span>
+            <span class="text-[11px] text-stone-500">${c.recipients ? c.recipients.length : 0} 組常用地址</span>
+          </div>
+          <p class="text-stone-600 truncate">預設：${escapeHtml(c.defaultRecipientName)} ${escapeHtml(c.defaultZip)} ${escapeHtml(c.defaultAddress)}</p>
+        </div>
+      `).join('');
     }
 
     async function toggleShipment(orderId, checked) {
@@ -1038,7 +1546,7 @@
             shippedTime: shippedTime
           })
         });
-        updateSyncBanner('idle', `已更新訂單 ${orderId} 出貨狀態至 Google 試算表`);
+        updateSyncBanner('idle');
         showToast(checked ? `✅ 已打勾確認出貨（${orderId}）並同步試算表` : `已恢復為待出貨（${orderId}）`);
       } catch (err) {
         updateSyncBanner('error');
@@ -1113,7 +1621,7 @@
               </div>
               <p class="text-sm font-black text-[#4A321F]">
                 訂購人：${o.buyerName}（${o.buyerPhone}）
-                ${o.recipientName !== o.buyerName ? ` → 收件人：${o.recipientName}（${o.recipientPhone}）` : ''}
+                ${o.recipientName !== o.buyerName ? ` → 收件單位：${o.recipientName}（${o.recipientPhone}）` : ''}
               </p>
               <p class="text-stone-700"><strong>地址：</strong>${o.zipCode ? `[${o.zipCode}] ` : ''}${o.address}</p>
               <p class="text-orange-800 font-bold"><strong>明細：</strong>${o.itemsText}（共 ${o.totalBoxes} 箱 ／ NT$ ${Number(o.totalAmount).toLocaleString()}）</p>
@@ -1157,7 +1665,7 @@
     function copyLineNotify(orderId) {
       const o = orders.find(x => x.orderId === orderId);
       if (!o) return;
-      const text = `${o.buyerName} 您好！感謝訂購苗栗獅潭「橘子王」鮮果（訂單編號：${o.orderId}），您的 ${o.itemsText} 已新鮮裝箱出貨囉！預計 1~2 個工作天送達，請留意宅配電話，謝謝您！`;
+      const text = `${o.buyerName} 您好！感謝訂購苗栗獅潭「橘子王」鮮果（訂單編號：${o.orderId}），您寄給 ${o.recipientName} 的 ${o.itemsText} 已新鮮裝箱出貨囉！預計 1~2 個工作天送達，請留意宅配電話，謝謝您！`;
       navigator.clipboard.writeText(text).then(() => showToast('💬 已複製 LINE 出貨通知訊息！'));
     }
 
@@ -1176,7 +1684,7 @@
       a.click();
     }
 
-    // ==================== 9. NAVIGATION & TOAST ====================
+    // ==================== 10. NAVIGATION & TOAST ====================
     function switchTab(tab) {
       ['order', 'track', 'admin'].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
@@ -1200,7 +1708,7 @@
       window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
-    // ==================== 10. BOOTSTRAP ====================
+    // ==================== 11. BOOTSTRAP ====================
     window.addEventListener('DOMContentLoaded', () => {
       renderHarvestTable();
       renderVarietyCards();
@@ -1211,3 +1719,9 @@
   </script>
 </body>
 </html>
+"""
+
+with open("index-v8.html", "w", encoding="utf-8") as f:
+    f.write(html_code)
+
+print("Saved index-v8.html successfully.")
