@@ -304,14 +304,14 @@
     <section id="view-track" class="hidden max-w-3xl mx-auto space-y-5">
       <div class="bg-white rounded-2xl p-6 card-shadow border border-amber-900/10">
         <h2 class="text-xl font-black text-[#4A321F] mb-1">📦 顧客預訂與出貨進度查詢</h2>
-        <p class="text-xs text-stone-500 mb-4">請輸入<strong>完整手機號碼</strong>查詢有遮罩的訂單明細；若需<strong>修改</strong>或<strong>刪除</strong>訂單，請再輸入對應的<strong>訂單編號</strong>進行核對。</p>
+        <p class="text-xs text-stone-500 mb-4">請輸入<strong>完整電話號碼</strong>（手機或家用市話皆可）查詢有遮罩的訂單明細；若需<strong>修改</strong>或<strong>刪除</strong>訂單，請再輸入對應的<strong>訂單編號</strong>進行核對。</p>
 
         <p class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3">
-          💡 輸入「<strong>手機號碼</strong>」即可查詢有遮罩的訂單；如需「<strong>修改</strong>」或「<strong>刪除</strong>」未出貨訂單，請再填寫「<strong>訂單編號</strong>」核對後操作。
+          💡 輸入「<strong>電話號碼</strong>」（手機或市話皆可）即可查詢有遮罩的訂單；如需「<strong>修改</strong>」或「<strong>刪除</strong>」未出貨訂單，請再填寫「<strong>訂單編號</strong>」核對後操作。
         </p>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
-          <input type="text" id="track-query" placeholder="請輸入完整手機號碼（例：0912345678）"
+          <input type="text" id="track-query" placeholder="請輸入完整電話號碼（例：0912345678 或 037932298）"
             onkeydown="if(event.key==='Enter') searchCustomerOrders()"
             class="px-4 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
           <input type="text" id="track-order-id" placeholder="如需修改／刪除，請再輸入訂單編號（例：ORD-20261203-123）"
@@ -1864,8 +1864,8 @@
       return s.slice(0, Math.min(6, s.length)) + '***（個資已遮罩）';
     }
 
-    function isValidMobilePhone(normPhone) {
-      return /^09\d{8}$/.test(normPhone);
+    function isValidAnyPhone(normPhone) {
+      return isValidFullTaiwanPhone(normPhone);
     }
 
     async function searchCustomerOrders(forceFetch = false) {
@@ -1874,15 +1874,15 @@
       const container = document.getElementById('track-results');
 
       if (!rawPhone) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-400 border border-stone-200">請輸入完整手機號碼查詢有遮罩的訂單</div>`;
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-400 border border-stone-200">請輸入完整電話號碼查詢有遮罩的訂單</div>`;
         return;
       }
 
       const normQueryPhone = normalizePhone(rawPhone);
-      if (!isValidMobilePhone(normQueryPhone)) {
+      if (!isValidAnyPhone(normQueryPhone)) {
         container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-rose-700 bg-rose-50/40 border border-rose-200 space-y-1">
-          <p class="font-black">⚠️ 請輸入完整的 10 碼手機號碼（例如：0912345678）</p>
-          <p class="text-xs text-stone-600">查詢出貨進度請先輸入完整手機號碼；如需修改或刪除訂單，請再輸入對應的訂單編號。</p>
+          <p class="font-black">⚠️ 請輸入完整的電話號碼（手機 10 碼或含區碼市話全碼，例如：0912345678 或 037932298）</p>
+          <p class="text-xs text-stone-600">查詢出貨進度請先輸入完整電話號碼；如需修改或刪除訂單，請再輸入對應的訂單編號。</p>
         </div>`;
         return;
       }
@@ -1959,7 +1959,7 @@
              </div>`;
         } else if (orderIdMatchedForThisCard) {
           actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-2">
-               <span class="text-[11px] text-emerald-800 font-bold">✅ 已核對手機與訂單編號（${escapeHtml(o.orderId)}），可修改或刪除此未出貨訂單。</span>
+               <span class="text-[11px] text-emerald-800 font-bold">✅ 已核對電話與訂單編號（${escapeHtml(o.orderId)}），可修改或刪除此未出貨訂單。</span>
                <div class="flex items-center gap-2 shrink-0">
                  <button type="button" onclick="openCustomerOrderEditor('${escapeHtml(o.orderId)}')"
                    class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black transition">
