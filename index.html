@@ -118,9 +118,9 @@
         <!-- Left: Product Selection (6 cols) -->
         <div class="lg:col-span-6 space-y-4">
           <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10">
-            <h2 class="text-lg font-black text-[#4A321F] mb-1">1. 點選加入柑橘（每點一次「+ 加入」新增一筆獨立項目）</h2>
-            <p class="text-xs text-stone-500 mb-4 leading-relaxed">
-              每筆項目皆可在右側獨立設定「<strong>10斤 / 20斤 / 25斤裝</strong>」以及「<strong>同預設地址</strong>」或「<strong>分別輸入寄送單位</strong>」（適合一次訂購寄送多位親友）。<br/>
+            <h2 class="text-lg font-black text-[#4A321F] mb-1">1. 點選加入柑橘</h2>
+            <p class="text-xs text-stone-600 mb-3 leading-relaxed bg-amber-50/80 border border-amber-200/80 rounded-xl p-3">
+              💡 <strong>下單小撇步：</strong>想買<strong>多箱寄同一處</strong>，加入後直接調整右側「<strong>箱數</strong>」即可；要<strong>寄送不同親友</strong>，請按「<strong>+ 加入</strong>」新增獨立項目（每筆獨立項目皆可選 <strong>10斤 / 20斤 / 25斤裝</strong>，預設 10 斤裝）。<br/>
               🚚 宅配運費：10斤 <strong>$100</strong>、20斤 <strong>$150</strong>、25斤 <strong>$200</strong> ｜ 🏡 <strong>獅潭果園自取免運費</strong>
             </p>
             <div id="variety-cards" class="space-y-3"></div>
@@ -242,15 +242,18 @@
             <div id="default-pickup-info" class="hidden p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-950 space-y-1">
               <p class="font-bold text-emerald-800">🎉 預設為果園自取免運（直接扣除運費）</p>
               <p class="font-bold">📍 自取地點：苗栗縣獅潭鄉新店村156之2號（謝英杰 0963-678-217）</p>
+              <p class="text-[11px] text-emerald-900">※ 採收排單完成後將主動聯繫通知前往自取時間。</p>
             </div>
           </div>
 
           <!-- Step 3: Independent Cart Items List & Submit -->
           <form id="order-form" onsubmit="submitOrder(event)" class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10 space-y-4">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <div>
                 <h2 class="text-lg font-black text-[#4A321F]">3. 已選購清單（每件獨立寄送設定）</h2>
-                <p class="text-[11px] text-stone-500">每筆可獨立選「同預設地址」、「分別輸入寄送單位」或「果園自取(免運)」</p>
+                <p class="text-[11px] text-stone-500 leading-relaxed">
+                  每一獨立項目會各自產生一張寄件單號（方便分寄多位親友）；同一地點多箱請直接調「<strong>箱數</strong>」。每筆可選「同預設地址」、「分別輸入寄送單位」或「果園自取(免運)」。
+                </p>
               </div>
               <span id="cart-total-boxes" class="text-xs font-bold bg-orange-100 text-orange-800 px-2.5 py-1 rounded-full shrink-0">共 0 箱</span>
             </div>
@@ -336,8 +339,8 @@
       <div class="bg-white rounded-2xl p-6 card-shadow border border-amber-900/10">
         <h2 class="text-xl font-black text-[#4A321F] mb-1">📦 顧客預訂與出貨進度查詢</h2>
         <p class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3 leading-relaxed">
-          💡 <strong>查詢出貨：</strong>請輸入「<strong>電話號碼 ＋ 訂購人姓名</strong>」即可查詢有遮罩的訂單進度。<br/>
-          ✏️ <strong>修改／刪除訂單：</strong>需再輸入該筆的「<strong>收件人電話</strong>」核對後才可修改或刪除未出貨訂單。
+          💡 <strong>查詢出貨：</strong>輸入第 1 欄「<strong>電話號碼</strong>」＋ 第 2 欄「<strong>訂購人姓名</strong>」即可查詢有遮罩的訂單進度。<br/>
+          ✏️ <strong>修改／刪除訂單：</strong>僅查進度時第 3 欄可免填；若要修改或刪除<strong>未出貨</strong>訂單，請再填寫第 3 欄「<strong>收件人電話</strong>」核對。
         </p>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-2.5">
@@ -347,9 +350,12 @@
           <input type="text" id="track-buyer-name" placeholder="2. 訂購人姓名 *"
             onkeydown="if(event.key==='Enter') searchCustomerOrders()"
             class="px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
-          <input type="tel" id="track-recipient-phone" placeholder="3. 收件人電話（修改/刪除必填）"
-            onkeydown="if(event.key==='Enter') searchCustomerOrders()"
-            class="px-3.5 py-2.5 text-sm border border-amber-300 bg-amber-50/40 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+          <div>
+            <input type="tel" id="track-recipient-phone" placeholder="3. 收件人電話（改/刪才填）"
+              onkeydown="if(event.key==='Enter') searchCustomerOrders()"
+              class="w-full px-3.5 py-2.5 text-sm border border-amber-300 bg-amber-50/40 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <p class="text-[10px] text-stone-500 mt-1">僅查進度可免填；改/刪未出貨單必填</p>
+          </div>
         </div>
 
         <div class="flex flex-wrap gap-2">
@@ -911,7 +917,7 @@
 
       renderVarietyCards();
       renderCart();
-      showToast(`🍊 已新增獨立項目：${variety.name}（${size}）`);
+      showToast(`🍊 已新增項目：${variety.name}（${size}・10斤裝）`);
     }
 
     function removeCartItem(uid) {
@@ -1295,14 +1301,14 @@
         pickupRow.classList.add('hidden');
       }
 
-      boxesEl.textContent = `共 ${totalBoxes} 箱（${cartItems.length} 件）`;
+      boxesEl.textContent = `共 ${totalBoxes} 箱（${cartItems.length} 筆獨立單）`;
       amountEl.textContent = `NT$ ${totalAmount.toLocaleString()}`;
       if (mobileBar) {
         const isOrderTabActive = !document.getElementById('view-order').classList.contains('hidden');
         mobileBar.classList.toggle('hidden', !isOrderTabActive);
         const mSum = document.getElementById('mobile-bar-summary');
         const mAmt = document.getElementById('mobile-bar-amount');
-        if (mSum) mSum.textContent = `已選 ${totalBoxes} 箱（${cartItems.length} 件）`;
+        if (mSum) mSum.textContent = `已選 ${totalBoxes} 箱（${cartItems.length} 筆獨立單）`;
         if (mAmt) mAmt.textContent = `預估 NT$ ${totalAmount.toLocaleString()}`;
       }
     }
@@ -1976,7 +1982,7 @@
       if (!rawPhone || !rawBuyerName) {
         container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200 space-y-1">
           <p class="font-bold text-[#4A321F]">請同時輸入「電話號碼」與「訂購人姓名」查詢訂單</p>
-          <p class="text-xs text-stone-400">如需修改或刪除未出貨訂單，請再輸入第 3 欄「收件人電話」進行核對。</p>
+          <p class="text-xs text-stone-400">僅查進度時第 3 欄可免填；如需修改或刪除未出貨訂單，請再輸入第 3 欄「收件人電話」進行核對。</p>
         </div>`;
         showToast('⚠️ 請輸入「電話號碼」與「訂購人姓名」');
         return;
