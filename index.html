@@ -1374,12 +1374,16 @@
 
     async function querySingleCustomerFromCloud(normPhone, buyerName) {
       const cleanName = String(buyerName || '').trim();
-      if (!isValidAnyPhone(normPhone) || !cleanName) return null;
+      if (!isValidAnyPhone(normPhone) || !cleanName) {
+        return { status: 'invalid_input', customer: null };
+      }
 
       const localMatch = customerHistory.find(
         c => normalizePhone(c.buyerPhone) === normPhone && String(c.buyerName || '').trim() === cleanName
       );
-      if (localMatch) return localMatch;
+      if (localMatch) {
+        return { status: 'matched', customer: localMatch };
+      }
 
       try {
         const params = new URLSearchParams({
@@ -1389,7 +1393,8 @@
         });
         const resp = await fetch(`${GAS_URL}?${params.toString()}`);
         const json = await resp.json();
-        if (json && json.status === 'ok' && json.customer && json.customer.buyerPhone) {
+
+        if (json && json.status === 'matched' && json.customer && json.customer.buyerPhone) {
           const cust = {
             ...json.customer,
             buyerPhone: normalizePhone(json.customer.buyerPhone),
@@ -1398,12 +1403,20 @@
           };
           customerHistory = customerHistory.filter(x => normalizePhone(x.buyerPhone) !== cust.buyerPhone);
           customerHistory.push(cust);
-          return cust;
+          return { status: 'matched', customer: cust };
+        }
+
+        if (json && json.status === 'name_mismatch') {
+          return { status: 'name_mismatch', maskedName: json.maskedName || '＊ ○ ○', customer: null };
+        }
+
+        if (json && json.status === 'rate_limited') {
+          return { status: 'rate_limited', message: json.message, customer: null };
         }
       } catch (err) {
         console.error(err);
       }
-      return null;
+      return { status: 'not_found', customer: null };
     }
 
     async function lookupCustomerByPhone() {
@@ -1421,22 +1434,40 @@
         statusEl.className = 'text-[11px] text-blue-700 font-bold';
       }
 
-      const match = await querySingleCustomerFromCloud(norm, rawName);
-      if (match) {
-        applyCustomerHistory(match.buyerPhone, false);
+      const result = await querySingleCustomerFromCloud(norm, rawName);
+
+      if (result.status === 'matched' && result.customer) {
+        applyCustomerHistory(result.customer.buyerPhone, false);
         if (statusEl) {
-          statusEl.textContent = `✅ 已核對並帶入「${match.buyerName}」資料`;
+          statusEl.textContent = `✅ 已核對並帶入「${result.customer.buyerName}」資料`;
           statusEl.className = 'text-[11px] text-emerald-700 font-bold';
         }
+      } else if (result.status === 'name_mismatch') {
+        const nameInput = document.getElementById('history-name-input');
+        if (statusEl) {
+          statusEl.innerHTML = `⚠️ 電話號碼已找到，但姓名與系統紀錄不符。請補全姓名：<span class="underline decoration-amber-500 font-black text-rose-700">${escapeHtml(result.maskedName)}</span>`;
+          statusEl.className = 'text-[11px] text-rose-700 font-bold';
+        }
+        if (nameInput) {
+          nameInput.focus();
+          nameInput.select();
+        }
+        showToast(`⚠️ 電話號碼已找到，但姓名不符（提示：${result.maskedName}）`);
+      } else if (result.status === 'rate_limited') {
+        if (statusEl) {
+          statusEl.textContent = '⏳ 查詢過於頻繁，請稍後再試';
+          statusEl.className = 'text-[11px] text-rose-700 font-bold';
+        }
+        showToast('⏳ 查詢過於頻繁，請稍後再試');
       } else {
         document.getElementById('buyer-phone').value = norm;
         document.getElementById('buyer-name').value = rawName;
         syncSameAsBuyer();
         if (statusEl) {
-          statusEl.textContent = '查無完全吻合的紀錄（已為您填入姓名與電話）';
+          statusEl.textContent = '查無此電話紀錄（已為您填入姓名與電話）';
           statusEl.className = 'text-[11px] text-stone-600 font-bold';
         }
-        showToast('查無相符歷史紀錄，已幫您填入姓名與電話，請繼續填寫地址');
+        showToast('查無此電話紀錄，已幫您填入姓名與電話，請繼續填寫地址');
       }
     }
 
