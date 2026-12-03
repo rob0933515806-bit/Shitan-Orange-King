@@ -1894,6 +1894,7 @@
         return;
       }
 
+      let serverTrackResults = null;
       try {
         const params = new URLSearchParams({ mode: 'track', phone: normQueryPhone });
         if (isOrderIdValid) params.set('orderId', rawOrderId.toUpperCase());
@@ -1907,12 +1908,17 @@
           return;
         }
         if (json && json.status === 'ok' && Array.isArray(json.orders)) {
-          const fetched = json.orders.map(o => ({
-            ...o,
-            buyerPhone: normalizePhone(o.buyerPhone) || String(o.buyerPhone || ''),
-            recipientPhone: normalizePhone(o.recipientPhone) || String(o.recipientPhone || '')
-          }));
-          fetched.forEach(fo => {
+          serverTrackResults = json.orders.map(o => {
+            const isMasked = o.masked === true || String(o.buyerPhone || '').includes('*') || String(o.recipientPhone || '').includes('*');
+            return {
+              ...o,
+              masked: isMasked,
+              matchedQueryPhone: normQueryPhone,
+              buyerPhone: isMasked ? String(o.buyerPhone || '') : (normalizePhone(o.buyerPhone) || String(o.buyerPhone || '')),
+              recipientPhone: isMasked ? String(o.recipientPhone || '') : (normalizePhone(o.recipientPhone) || String(o.recipientPhone || ''))
+            };
+          });
+          serverTrackResults.forEach(fo => {
             const idx = orders.findIndex(existing => existing.orderId === fo.orderId);
             if (idx >= 0) orders[idx] = fo;
             else orders.unshift(fo);
@@ -1922,14 +1928,17 @@
         console.error(err);
       }
 
-      const matched = orders.filter(o => {
-        const phoneMatch = normalizePhone(o.buyerPhone) === normQueryPhone || normalizePhone(o.recipientPhone) === normQueryPhone;
-        if (!phoneMatch) return false;
-        if (isOrderIdValid) {
-          return String(o.orderId || '').trim().toLowerCase() === rawOrderId;
-        }
-        return true;
-      });
+      const matched = serverTrackResults !== null
+        ? serverTrackResults
+        : orders.filter(o => {
+            const phoneMatch = o.matchedQueryPhone === normQueryPhone ||
+              (!o.masked && (normalizePhone(o.buyerPhone) === normQueryPhone || normalizePhone(o.recipientPhone) === normQueryPhone));
+            if (!phoneMatch) return false;
+            if (isOrderIdValid) {
+              return String(o.orderId || '').trim().toLowerCase() === rawOrderId;
+            }
+            return true;
+          });
 
       if (matched.length === 0) {
         container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200">查無符合「${escapeHtml(rawPhone)}」${isOrderIdValid ? `（單號：${escapeHtml(rawOrderId.toUpperCase())}）` : ''}的預訂紀錄，請確認輸入內容是否正確。</div>`;
