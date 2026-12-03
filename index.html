@@ -122,7 +122,7 @@
         <div class="lg:col-span-7 space-y-4">
           <div class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10">
             <h2 class="text-lg font-black text-[#4A321F] mb-1">1. 選擇柑橘品種與規格（大 / 中 / 小 / 混和）</h2>
-            <p class="text-xs text-stone-500 mb-4">每箱標準 10 斤裝，可自由搭配不同品種與大小果粒加入清單。</p>
+            <p class="text-xs text-stone-500 mb-4">上方單價為宅配含運 10 斤基準價；加入右側清單後可切換「10斤 / 20斤 / 25斤裝」，選「獅潭果園自取」每箱再減免運費（10斤減$100、20斤減$200、25斤減$250）。</p>
 
             <div id="variety-cards" class="space-y-3">
               <!-- Populated by JS -->
@@ -140,13 +140,18 @@
               <span id="cart-total-boxes" class="text-xs font-bold bg-orange-100 text-orange-800 px-2.5 py-1 rounded-full">共 0 箱</span>
             </div>
 
-            <div id="cart-list" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+            <div id="cart-list" class="space-y-2 max-h-80 overflow-y-auto pr-1">
               <div class="text-center py-6 text-stone-400 text-sm border border-dashed border-stone-200 rounded-xl">
                 尚未選擇任何柑橘，請從左側點選「+」加入箱數
               </div>
             </div>
 
-            <div class="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between">
+            <div id="pickup-discount-summary" class="hidden mt-3 pt-2.5 border-t border-dashed border-emerald-200 flex items-center justify-between text-xs text-emerald-700 font-bold">
+              <span>🏡 果園自取運費折抵合計</span>
+              <span id="pickup-discount-amount">- NT$ 0</span>
+            </div>
+
+            <div class="mt-3 pt-3 border-t border-stone-100 flex items-center justify-between">
               <span class="text-sm font-bold text-stone-600">預估總金額（貨到付款/匯款）</span>
               <span id="cart-total-amount" class="text-xl font-black text-[#E67E22]">NT$ 0</span>
             </div>
@@ -184,6 +189,7 @@
                   <input type="radio" name="deliveryMethod" value="苗栗獅潭果園自取" onchange="toggleDeliveryFields()" class="peer sr-only">
                   <div class="p-2.5 text-center text-sm font-bold rounded-xl border-2 border-stone-200 peer-checked:border-[#E67E22] peer-checked:bg-orange-50 peer-checked:text-[#D35400] transition">
                     🏡 獅潭果園自取
+                    <span class="block text-[10px] font-bold text-emerald-700 mt-0.5">10斤減$100 / 20斤減$200 / 25斤減$250</span>
                   </div>
                 </label>
               </div>
@@ -244,7 +250,8 @@
             </div>
 
             <!-- Self-Pickup Info Box -->
-            <div id="pickup-info" class="hidden p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
+            <div id="pickup-info" class="hidden p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-950 space-y-1">
+              <p class="font-bold text-emerald-800">🎉 已套用果園自取優惠：10斤減$100、20斤減$200、25斤減$250！</p>
               <p class="font-bold">📍 果園自取地點：苗栗縣獅潭鄉新店村156之2號</p>
               <p>送出預訂後，採收包裝完成時園主將通知您前往取貨（聯絡電話：0963-678-217 謝英杰）。</p>
             </div>
@@ -252,7 +259,7 @@
             <!-- Note -->
             <div>
               <label class="block text-xs font-bold text-stone-700 mb-1">備註事項（選填）</label>
-              <input type="text" id="order-note" placeholder="例：如需20斤裝或25斤裝請下單數量2"
+              <input type="text" id="order-note" placeholder="例：希望假日到貨、送禮需附提袋等"
                 class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
             </div>
 
@@ -458,7 +465,30 @@
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbw1-WUG0Rlj75CIWPc_OqhP347GjNXpzrO3MiTpHGwWsKGz5YBcoJpaWOW2UyKHaFLvmw/exec';
     const STORAGE_ORDERS_KEY = 'citrus_king_orders_v2';
 
-    let cart = {}; // key: "ponkan|大果", value: { varietyName, size, price, qty }
+    const BOX_WEIGHTS = [
+      { weight: 10, label: '10斤裝', multiplier: 1.0, bulkDiscount: 0, pickupDiscount: 100 },
+      { weight: 20, label: '20斤裝', multiplier: 2.0, bulkDiscount: 50, pickupDiscount: 200 },
+      { weight: 25, label: '25斤裝', multiplier: 2.5, bulkDiscount: 100, pickupDiscount: 250 }
+    ];
+
+    function isSelfPickup() {
+      const checked = document.querySelector('input[name="deliveryMethod"]:checked');
+      return checked && checked.value === '苗栗獅潭果園自取';
+    }
+
+    function calcBoxPricing(base10JinPrice, weight, selfPickup = false) {
+      const cfg = BOX_WEIGHTS.find(w => w.weight === weight) || BOX_WEIGHTS[0];
+      const deliveryPrice = Math.round(base10JinPrice * cfg.multiplier - cfg.bulkDiscount);
+      const pickupOff = selfPickup ? cfg.pickupDiscount : 0;
+      return {
+        deliveryPrice,
+        pickupOff,
+        finalUnitPrice: Math.max(0, deliveryPrice - pickupOff),
+        bulkDiscount: cfg.bulkDiscount
+      };
+    }
+
+    let cart = {}; // key: "ponkan|大果|10", value: { varietyId, varietyName, size, weight, basePrice, qty }
     let orders = [];
 
     function updateSyncBanner(state = 'idle', customMsg = '') {
@@ -504,19 +534,20 @@
         const sizeKeys = Object.keys(v.prices);
         const gridColsClass = sizeKeys.length === 1 ? 'grid-cols-1' : (sizeKeys.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3');
         const sizesHtml = sizeKeys.map(size => {
-          const key = `${v.id}|${size}`;
-          const qty = cart[key] ? cart[key].qty : 0;
+          const qty = Object.values(cart)
+            .filter(item => item.varietyId === v.id && item.size === size)
+            .reduce((sum, item) => sum + item.qty, 0);
           return `
             <div class="flex items-center justify-between bg-stone-50 px-3 py-2 rounded-xl border border-stone-200/80">
               <div>
                 <span class="text-xs font-black text-stone-800">${size}</span>
-                <span class="text-xs text-stone-500 ml-1">NT$${v.prices[size]}/箱</span>
+                <span class="text-xs text-stone-500 ml-1">NT$${v.prices[size]}/10斤</span>
               </div>
               <div class="flex items-center gap-2">
-                <button type="button" onclick="updateCart('${v.id}', '${size}', -1)"
+                <button type="button" onclick="decrementVarietySize('${v.id}', '${size}')"
                   class="w-7 h-7 rounded-lg bg-white border border-stone-300 font-bold text-stone-600 hover:bg-stone-100">-</button>
                 <span class="w-6 text-center text-sm font-black text-[#4A321F]">${qty}</span>
-                <button type="button" onclick="updateCart('${v.id}', '${size}', 1)"
+                <button type="button" onclick="updateCart('${v.id}', '${size}', 10, 1)"
                   class="w-7 h-7 rounded-lg bg-[#E67E22] text-white font-bold hover:bg-[#D35400]">+</button>
               </div>
             </div>
@@ -540,10 +571,19 @@
       }).join('');
     }
 
-    function updateCart(varietyId, size, delta) {
+    function decrementVarietySize(varietyId, size) {
+      const matchingKeys = Object.keys(cart).filter(k => cart[k].varietyId === varietyId && cart[k].size === size);
+      if (matchingKeys.length === 0) return;
+      const lastKey = matchingKeys[matchingKeys.length - 1];
+      const item = cart[lastKey];
+      updateCart(varietyId, size, item.weight, -1);
+    }
+
+    function updateCart(varietyId, size, weight, delta) {
       const variety = VARIETIES.find(v => v.id === varietyId);
       if (!variety) return;
-      const key = `${varietyId}|${size}`;
+      const basePrice = variety.prices[size];
+      const key = `${varietyId}|${size}|${weight}`;
       const currentQty = cart[key] ? cart[key].qty : 0;
       const nextQty = Math.max(0, currentQty + delta);
 
@@ -551,12 +591,35 @@
         delete cart[key];
       } else {
         cart[key] = {
+          key,
+          varietyId,
           varietyName: variety.name,
-          size: size,
-          price: variety.prices[size],
+          size,
+          weight,
+          basePrice,
           qty: nextQty
         };
       }
+      renderVarietyCards();
+      renderCart();
+    }
+
+    function changeCartItemWeight(oldKey, newWeight) {
+      const oldItem = cart[oldKey];
+      if (!oldItem || oldItem.weight === newWeight) return;
+      const newKey = `${oldItem.varietyId}|${oldItem.size}|${newWeight}`;
+      const existingNewQty = cart[newKey] ? cart[newKey].qty : 0;
+
+      delete cart[oldKey];
+      cart[newKey] = {
+        key: newKey,
+        varietyId: oldItem.varietyId,
+        varietyName: oldItem.varietyName,
+        size: oldItem.size,
+        weight: newWeight,
+        basePrice: oldItem.basePrice,
+        qty: existingNewQty + oldItem.qty
+      };
       renderVarietyCards();
       renderCart();
     }
@@ -565,33 +628,71 @@
       const listEl = document.getElementById('cart-list');
       const boxesEl = document.getElementById('cart-total-boxes');
       const amountEl = document.getElementById('cart-total-amount');
+      const pickupSummaryRow = document.getElementById('pickup-discount-summary');
+      const pickupDiscountEl = document.getElementById('pickup-discount-amount');
 
       const items = Object.values(cart);
+      const selfPickup = isSelfPickup();
+
       if (items.length === 0) {
         listEl.innerHTML = `<div class="text-center py-6 text-stone-400 text-sm border border-dashed border-stone-200 rounded-xl">尚未選擇任何柑橘，請從左側點選「+」加入箱數</div>`;
         boxesEl.textContent = '共 0 箱';
         amountEl.textContent = 'NT$ 0';
+        pickupSummaryRow.classList.add('hidden');
         return;
       }
 
       let totalBoxes = 0;
       let totalAmount = 0;
+      let totalPickupSaved = 0;
 
       listEl.innerHTML = items.map(item => {
-        const sub = item.qty * item.price;
+        const pricing = calcBoxPricing(item.basePrice, item.weight, selfPickup);
+        const sub = item.qty * pricing.finalUnitPrice;
         totalBoxes += item.qty;
         totalAmount += sub;
+        totalPickupSaved += item.qty * pricing.pickupOff;
+
+        const weightBtns = BOX_WEIGHTS.map(w => {
+          const active = w.weight === item.weight;
+          return `<button type="button" onclick="changeCartItemWeight('${item.key}', ${w.weight})"
+            class="px-2 py-0.5 rounded text-[11px] font-bold border transition ${active ? 'bg-[#4A321F] text-[#F3D878] border-[#4A321F]' : 'bg-white text-stone-600 border-stone-300 hover:bg-amber-100'}">${w.weight}斤</button>`;
+        }).join('');
+
         return `
-          <div class="flex items-center justify-between bg-amber-50/70 px-3 py-2 rounded-xl border border-amber-200/70 text-xs">
-            <div>
-              <span class="font-black text-[#4A321F]">${item.varietyName}</span>
-              <span class="ml-1 px-1.5 py-0.5 rounded bg-white border border-amber-200 font-bold text-amber-900">${item.size}</span>
-              <span class="text-stone-500 ml-1">× ${item.qty} 箱</span>
+          <div class="bg-amber-50/70 px-3 py-2.5 rounded-xl border border-amber-200/80 text-xs space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="font-black text-[#4A321F]">${item.varietyName}</span>
+                <span class="px-1.5 py-0.5 rounded bg-white border border-amber-200 font-bold text-amber-900">${item.size}</span>
+                ${pricing.bulkDiscount > 0 ? `<span class="text-[10px] font-bold text-amber-800 bg-amber-200/70 px-1.5 py-0.5 rounded">大箱折$${pricing.bulkDiscount}</span>` : ''}
+                ${pricing.pickupOff > 0 ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">自取減$${pricing.pickupOff}</span>` : ''}
+              </div>
+              <span class="font-black text-stone-800 shrink-0">NT$ ${sub.toLocaleString()}</span>
             </div>
-            <span class="font-bold text-stone-800">NT$ ${sub.toLocaleString()}</span>
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-amber-200/50">
+              <div class="flex items-center gap-1">
+                ${weightBtns}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="updateCart('${item.varietyId}', '${item.size}', ${item.weight}, -1)"
+                  class="w-6 h-6 rounded bg-white border border-stone-300 font-bold text-stone-600 hover:bg-stone-100">-</button>
+                <span class="w-5 text-center font-black text-[#4A321F]">${item.qty}</span>
+                <button type="button" onclick="updateCart('${item.varietyId}', '${item.size}', ${item.weight}, 1)"
+                  class="w-6 h-6 rounded bg-[#E67E22] text-white font-bold hover:bg-[#D35400]">+</button>
+                <span class="text-[11px] text-stone-500">箱</span>
+              </div>
+            </div>
           </div>
         `;
       }).join('');
+
+      if (selfPickup && totalPickupSaved > 0) {
+        pickupSummaryRow.classList.remove('hidden');
+        pickupDiscountEl.textContent = `- NT$ ${totalPickupSaved.toLocaleString()}`;
+      } else {
+        pickupSummaryRow.classList.add('hidden');
+      }
 
       boxesEl.textContent = `共 ${totalBoxes} 箱`;
       amountEl.textContent = `NT$ ${totalAmount.toLocaleString()}`;
@@ -684,6 +785,7 @@
         pickupBox.classList.remove('hidden');
         reqFields.forEach(id => document.getElementById(id).required = false);
       }
+      renderCart();
     }
 
     // ==================== 6. ORDER SUBMISSION & CLOUD SYNC ====================
@@ -715,6 +817,7 @@
       }
 
       const method = document.querySelector('input[name="deliveryMethod"]:checked').value;
+      const selfPickup = method === '苗栗獅潭果園自取';
       const buyerName = document.getElementById('buyer-name').value.trim();
       const buyerPhone = normalizePhone(document.getElementById('buyer-phone').value.trim());
 
@@ -723,7 +826,7 @@
       let zipCode = '354';
       let fullAddress = '苗栗縣獅潭鄉新店村156之2號（果園自取）';
 
-      if (method === '宅配寄送') {
+      if (!selfPickup) {
         recipientName = document.getElementById('recipient-name').value.trim();
         recipientPhone = normalizePhone(document.getElementById('recipient-phone').value.trim());
         zipCode = document.getElementById('zip-code').value.trim();
@@ -734,8 +837,11 @@
       }
 
       const totalBoxes = items.reduce((sum, i) => sum + i.qty, 0);
-      const totalAmount = items.reduce((sum, i) => sum + i.qty * i.price, 0);
-      const itemsText = items.map(i => `${i.varietyName}(${i.size})x${i.qty}`).join(', ');
+      const totalAmount = items.reduce((sum, i) => {
+        const pricing = calcBoxPricing(i.basePrice, i.weight, selfPickup);
+        return sum + i.qty * pricing.finalUnitPrice;
+      }, 0);
+      const itemsText = items.map(i => `${i.varietyName}(${i.size}-${i.weight}斤裝)x${i.qty}`).join(', ');
 
       const newOrder = {
         orderId: generateOrderId(),
