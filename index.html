@@ -134,28 +134,33 @@
           <div id="step2-buyer-card" class="bg-white rounded-2xl p-5 card-shadow border border-amber-900/10 space-y-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="text-lg font-black text-[#4A321F]">2. 訂購人與預設寄送資訊</h2>
-              <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">支援老客戶快速帶入</span>
+              <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">支援老客戶雙重核對帶入</span>
             </div>
 
-            <!-- Historical Customer Phone Lookup Bar -->
+            <!-- Historical Customer Phone + Name Lookup Bar (Dual Verification for Privacy) -->
             <div class="bg-amber-50/90 border border-amber-200 rounded-xl p-3 space-y-2">
-              <div class="flex items-center justify-between">
-                <label for="history-phone-input" class="text-xs font-black text-amber-950">🔍 老客戶快速帶入（輸入手機或市話號碼）</label>
-                <span id="history-lookup-status" class="text-[11px] text-amber-700 font-bold">輸入電話自動比對歷史資料</span>
+              <div class="flex items-center justify-between gap-2">
+                <label for="history-phone-input" class="text-xs font-black text-amber-950">🔍 老客戶快速帶入（需核對電話＋姓名保護個資）</label>
+                <span id="history-lookup-status" class="text-[11px] text-amber-700 font-bold">輸入電話與姓名帶入地址</span>
               </div>
-              <div class="flex gap-2">
-                <input type="tel" id="history-phone-input" placeholder="請輸入手機或家用電話（例：0912345678 或 037932298）"
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input type="tel" id="history-phone-input" placeholder="電話（例：0912345678）"
                   oninput="onHistoryPhoneInput(this.value)"
                   onkeydown="if(event.key==='Enter'){ event.preventDefault(); lookupCustomerByPhone(); }"
-                  class="flex-1 px-3 py-1.5 text-xs border border-amber-300 rounded-lg bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                <button type="button" onclick="lookupCustomerByPhone()"
-                  class="px-3 py-1.5 text-xs font-bold rounded-lg bg-[#4A321F] text-[#F3D878] hover:bg-[#3A2516] shrink-0">
-                  帶入資料
-                </button>
-                <button type="button" onclick="clearBuyerForm()"
-                  class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-white border border-stone-300 text-stone-600 hover:bg-stone-100 shrink-0">
-                  清空
-                </button>
+                  class="sm:col-span-5 px-3 py-1.5 text-xs border border-amber-300 rounded-lg bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <input type="text" id="history-name-input" placeholder="訂購人姓名（例：王小明）"
+                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); lookupCustomerByPhone(); }"
+                  class="sm:col-span-4 px-3 py-1.5 text-xs border border-amber-300 rounded-lg bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <div class="sm:col-span-3 flex gap-1.5">
+                  <button type="button" onclick="lookupCustomerByPhone()"
+                    class="flex-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-[#4A321F] text-[#F3D878] hover:bg-[#3A2516]">
+                    帶入
+                  </button>
+                  <button type="button" onclick="clearBuyerForm()"
+                    class="px-2 py-1.5 text-xs font-bold rounded-lg bg-white border border-stone-300 text-stone-600 hover:bg-stone-100">
+                    清空
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -201,7 +206,7 @@
               </div>
             </div>
 
-            <!-- Default Shipping Address (Used when cart item chooses "同預設地址") -->
+            <!-- Default Shipping Address -->
             <div id="default-shipping-fields" class="space-y-2.5 pt-2 border-t border-stone-100">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-amber-900">預設收件人與地址（供清單項目「同預設地址」套用）</span>
@@ -245,13 +250,6 @@
               <p class="font-bold text-emerald-800">🎉 預設為果園自取免運（直接扣除運費）</p>
               <p class="font-bold">📍 自取地點：苗栗縣獅潭鄉新店村156之2號（謝英杰 0963-678-217）</p>
             </div>
-
-            <div class="pt-1 flex justify-end">
-              <button type="button" onclick="saveDefaultBuyerToCloud()"
-                class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs transition">
-                💾 立即儲存／更新此訂購人預設地址至雲端
-              </button>
-            </div>
           </div>
 
           <!-- Step 3: Independent Cart Items List & Submit -->
@@ -294,7 +292,7 @@
             <!-- Order Note -->
             <div>
               <label class="block text-xs font-bold text-stone-700 mb-1">整筆訂單備註（選填）</label>
-              <input type="text" id="order-note" placeholder=""
+              <input type="text" id="order-note" maxlength="200" placeholder=""
                 class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
             </div>
 
@@ -311,8 +309,6 @@
     <section id="view-track" class="hidden max-w-3xl mx-auto space-y-5">
       <div class="bg-white rounded-2xl p-6 card-shadow border border-amber-900/10">
         <h2 class="text-xl font-black text-[#4A321F] mb-1">📦 顧客預訂與出貨進度查詢</h2>
-        <p class="text-xs text-stone-500 mb-4">請輸入<strong>完整電話號碼</strong>（手機或家用市話皆可）查詢有遮罩的訂單明細；若需<strong>修改</strong>或<strong>刪除</strong>訂單，請再輸入對應的<strong>訂單編號</strong>進行核對。</p>
-
         <p class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3">
           💡 輸入「<strong>查詢電話號碼</strong>」（手機或市話皆可）即可查詢有遮罩的訂單；如需「<strong>修改</strong>」或「<strong>刪除</strong>」未出貨訂單，請再輸入該筆的「<strong>收件人電話</strong>」核對後操作（免抄寫長單號）。
         </p>
@@ -368,7 +364,12 @@
             <h3 class="text-base font-black text-emerald-900 flex items-center gap-2">
               <span>☁️</span> Google 試算表雙向即時同步（訂單紀錄 ＋ 顧客歷史資料）
             </h3>
-            <span id="admin-sync-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">✅ 已綁定同步</span>
+            <div class="flex items-center gap-2">
+              <span id="admin-sync-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">✅ 已綁定同步</span>
+              <button type="button" onclick="logoutAdmin()" class="text-xs font-bold px-3 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-800 transition">
+                🚪 登出後台
+              </button>
+            </div>
           </div>
           <p class="text-xs text-stone-600">
             每次下單與出貨勾選都會同步寫入「訂單即時紀錄」並自動更新「顧客歷史資料」工作表：
@@ -430,7 +431,7 @@
             </div>
           </div>
 
-          <!-- Inline Add/Edit Customer Form (Collapsible) -->
+          <!-- Inline Add/Edit Customer Form -->
           <form id="admin-customer-form" onsubmit="saveAdminCustomer(event)" class="hidden bg-amber-50/80 border-2 border-amber-300 rounded-2xl p-4 space-y-3 text-xs">
             <div class="flex items-center justify-between border-b border-amber-200 pb-2">
               <h4 id="cust-form-title" class="text-sm font-black text-[#4A321F]">➕ 新增老客戶資料</h4>
@@ -502,7 +503,7 @@
 
             <div>
               <label class="block font-bold text-stone-700 mb-1">客戶備註（喜好品種、果粒大小、送禮習慣等）</label>
-              <input type="text" id="edit-cust-note" placeholder=""
+              <input type="text" id="edit-cust-note" maxlength="200" placeholder=""
                 class="w-full px-3 py-2 border border-stone-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
             </div>
 
@@ -727,11 +728,18 @@
       { weight: 25, label: '25斤裝', shippingFee: 200 }
     ];
 
-    // Each cart item is an independent object:
-    // { uid, varietyId, varietyName, size, weight, pricePerJin, qty, destMode: 'default'|'custom'|'pickup', recipientName, recipientPhone, city, district, zipCode, street }
     let cartItems = [];
     let orders = [];
     let customerHistory = [];
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
 
     function isDefaultSelfPickup() {
       const checked = document.querySelector('input[name="defaultDeliveryMethod"]:checked');
@@ -779,7 +787,7 @@
         }
         return `
           <tr>
-            <td class="p-2 border border-amber-900/10 font-bold text-left text-[#4A321F] bg-amber-50/40">${v.name}</td>
+            <td class="p-2 border border-amber-900/10 font-bold text-left text-[#4A321F] bg-amber-50/40">${escapeHtml(v.name)}</td>
             ${cells}
           </tr>
         `;
@@ -802,14 +810,14 @@
             <div class="flex items-center justify-between bg-stone-50 px-3 py-2.5 rounded-xl border border-stone-200/80">
               <div class="min-w-0 pr-2">
                 <div class="flex items-baseline gap-1.5">
-                  <span class="text-xs font-black text-stone-800">${spec.size}</span>
+                  <span class="text-xs font-black text-stone-800">${escapeHtml(spec.size)}</span>
                   <span class="text-xs font-black text-[#D35400]">$${spec.pricePerJin}/斤</span>
                 </div>
-                <p class="text-[11px] text-stone-500 mt-0.5">${spec.specDetail}</p>
+                <p class="text-[11px] text-stone-500 mt-0.5">${escapeHtml(spec.specDetail)}</p>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 ${count > 0 ? `<span class="text-[11px] font-bold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">${count}箱</span>` : ''}
-                <button type="button" onclick="addIndependentCartItem('${v.id}', '${spec.size}')"
+                <button type="button" onclick="addIndependentCartItem('${escapeHtml(v.id)}', '${escapeHtml(spec.size)}')"
                   class="px-2.5 py-1.5 rounded-lg bg-[#E67E22] text-white text-xs font-black hover:bg-[#D35400] shadow-sm transition">
                   + 加入
                 </button>
@@ -822,12 +830,12 @@
           <div class="p-4 rounded-xl border border-stone-200 hover:border-amber-400 transition bg-white">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
               <div class="flex items-center gap-2">
-                <h3 class="text-base font-black text-[#4A321F]">${v.name}</h3>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${badgeClass}">${v.status}</span>
+                <h3 class="text-base font-black text-[#4A321F]">${escapeHtml(v.name)}</h3>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${badgeClass}">${escapeHtml(v.status)}</span>
               </div>
-              <span class="text-xs text-stone-500">產期：${v.seasonText}</span>
+              <span class="text-xs text-stone-500">產期：${escapeHtml(v.seasonText)}</span>
             </div>
-            ${v.description ? `<p class="text-xs text-amber-900/85 bg-amber-50/80 px-2.5 py-1.5 rounded-lg mb-2.5 leading-relaxed">✨ ${v.description}</p>` : ''}
+            ${v.description ? `<p class="text-xs text-amber-900/85 bg-amber-50/80 px-2.5 py-1.5 rounded-lg mb-2.5 leading-relaxed">✨ ${escapeHtml(v.description)}</p>` : ''}
             <div class="grid ${gridColsClass} gap-2">
               ${sizesHtml}
             </div>
@@ -852,7 +860,7 @@
         weight: 10,
         pricePerJin: spec.pricePerJin,
         qty: 1,
-        destMode: 'default', // 'default' | 'custom' | 'pickup'
+        destMode: 'default',
         recipientName: '',
         recipientPhone: '',
         city: '',
@@ -945,36 +953,29 @@
     function parseSmartRecipientText(raw) {
       const text = String(raw || '').trim();
       if (!text) return null;
-      // Extract phone (mobile 09xxxxxxxx or landline 0x-xxxxxxx / 0xxxxxxxx)
       let extractedPhone = '';
       const phoneMatch = text.match(/(?:09\d{2}[-\s]?\d{3}[-\s]?\d{3}|0[2-8][-\s]?\d{6,8})/);
       if (phoneMatch) {
         extractedPhone = normalizePhone(phoneMatch[0]);
       }
-      // Extract 3-digit or 5-digit zip if present at start or before county
       let extractedZip = '';
       const zipMatch = text.match(/(?:^|\s|\[|\()(\d{3})(?:\d{2})?(?=[\s\]\)]?[\u4e00-\u9fa5])/);
       if (zipMatch) {
         extractedZip = zipMatch[1];
       }
-      // Remove phone and zip from text to isolate address and recipient name
       let remainder = text;
       if (phoneMatch) remainder = remainder.replace(phoneMatch[0], ' ');
       if (zipMatch) remainder = remainder.replace(zipMatch[0], ' ');
       remainder = remainder.replace(/[\[\]()（）,，、]/g, ' ').replace(/\s+/g, ' ').trim();
 
-      // Find address portion (starts at city/county or district)
       const normRem = remainder.replace(/台/g, '臺');
       let extractedAddr = '';
       let extractedName = '';
-      let matchedCity = '';
       for (const city of Object.keys(TW_ZIP)) {
         const idx = normRem.indexOf(city);
         if (idx >= 0) {
-          matchedCity = city;
           const before = remainder.slice(0, idx).trim();
           const fromCity = remainder.slice(idx).trim();
-          // Split fromCity by space if name is appended at the end (e.g., "苗栗縣獅潭鄉... 王小明")
           const parts = fromCity.split(' ');
           if (parts.length > 1 && !before) {
             extractedAddr = parts[0];
@@ -1076,7 +1077,7 @@
     function getCurrentBuyerPastRecipients() {
       const phone = normalizePhone(document.getElementById('buyer-phone').value.trim());
       const name = document.getElementById('buyer-name').value.trim();
-      const found = customerHistory.find(c => (phone && c.buyerPhone === phone) || (name && c.buyerName === name));
+      const found = customerHistory.find(c => phone && c.buyerPhone === phone && name && c.buyerName === name);
       return (found && Array.isArray(found.recipients)) ? found.recipients : [];
     }
 
@@ -1121,11 +1122,10 @@
           const active = w.weight === item.weight;
           const unitPrice = Math.round(item.pricePerJin * w.weight);
           const discountTag = w.weight === 20 ? '・省運$50' : (w.weight === 25 ? '・省運$100' : '');
-          return `<button type="button" onclick="updateCartItemField('${item.uid}', 'weight', ${w.weight})"
+          return `<button type="button" onclick="updateCartItemField('${escapeHtml(item.uid)}', 'weight', ${w.weight})"
             class="px-2 py-1 rounded text-[11px] font-bold border transition ${active ? 'bg-[#4A321F] text-[#F3D878] border-[#4A321F]' : 'bg-white text-stone-600 border-stone-300 hover:bg-amber-100'}">${w.weight}斤 $${unitPrice}${discountTag}</button>`;
         }).join('');
 
-        // Destination mode selector buttons
         const destOptions = [
           { mode: 'default', label: '同預設地址' },
           { mode: 'custom', label: '分別輸入寄送單位' },
@@ -1133,11 +1133,10 @@
         ];
         const destBtns = destOptions.map(opt => {
           const active = item.destMode === opt.mode;
-          return `<button type="button" onclick="updateCartItemField('${item.uid}', 'destMode', '${opt.mode}')"
+          return `<button type="button" onclick="updateCartItemField('${escapeHtml(item.uid)}', 'destMode', '${opt.mode}')"
             class="px-2 py-1 rounded-lg text-[11px] font-bold border transition ${active ? 'bg-[#E67E22] text-white border-[#E67E22]' : 'bg-white text-stone-700 border-stone-300 hover:bg-orange-50'}">${opt.label}</button>`;
         }).join('');
 
-        // Build city & district options for custom mode
         let customDestHtml = '';
         if (item.destMode === 'default') {
           customDestHtml = `
@@ -1153,18 +1152,18 @@
           `;
         } else {
           const cityOptions = ['<option value="">縣市</option>']
-            .concat(Object.keys(TW_ZIP).map(c => `<option value="${c}" ${item.city === c ? 'selected' : ''}>${c}</option>`))
+            .concat(Object.keys(TW_ZIP).map(c => `<option value="${escapeHtml(c)}" ${item.city === c ? 'selected' : ''}>${escapeHtml(c)}</option>`))
             .join('');
           const distList = (item.city && TW_ZIP[item.city]) ? Object.keys(TW_ZIP[item.city]) : [];
           const distOptions = ['<option value="">鄉鎮市區</option>']
-            .concat(distList.map(d => `<option value="${d}" ${item.district === d ? 'selected' : ''}>${d}</option>`))
+            .concat(distList.map(d => `<option value="${escapeHtml(d)}" ${item.district === d ? 'selected' : ''}>${escapeHtml(d)}</option>`))
             .join('');
 
           const pastRecSelect = pastRecipients.length > 0 ? `
-            <select onchange="applyPastRecipientToItem('${item.uid}', this.value)"
+            <select onchange="applyPastRecipientToItem('${escapeHtml(item.uid)}', this.value)"
               class="w-full px-2 py-1 text-[11px] border border-amber-300 rounded-lg bg-amber-50 text-amber-950 font-bold">
               <option value="">📋 快速帶入此訂購人曾寄過的收件單位...</option>
-              ${pastRecipients.map(r => `<option value="${encodeURIComponent(JSON.stringify(r))}">${r.name}（${r.phone}）- ${r.zip || ''}${r.address}</option>`).join('')}
+              ${pastRecipients.map(r => `<option value="${escapeHtml(encodeURIComponent(JSON.stringify(r)))}">${escapeHtml(r.name)}（${escapeHtml(r.phone)}）- ${escapeHtml(r.zip || '')}${escapeHtml(r.address)}</option>`).join('')}
             </select>
           ` : '';
 
@@ -1172,31 +1171,31 @@
             <div class="bg-white border border-orange-200 rounded-xl p-2.5 space-y-2">
               ${pastRecSelect}
               <input type="text" placeholder="📋 貼上 LINE 整段收件資訊（自動拆解姓名/電話/縣市區號/地址）"
-                onchange="if(this.value.trim()){ smartPasteToItem('${item.uid}', this.value); this.value=''; }"
+                onchange="if(this.value.trim()){ smartPasteToItem('${escapeHtml(item.uid)}', this.value); this.value=''; }"
                 class="w-full px-2.5 py-1.5 text-[11px] border border-dashed border-amber-400 rounded-lg bg-amber-50/50 text-stone-700 focus:outline-none focus:ring-1 focus:ring-amber-500">
               <div class="grid grid-cols-2 gap-1.5">
                 <input type="text" required value="${escapeHtml(item.recipientName)}" placeholder="收件單位 / 姓名 *"
-                  onchange="updateCartItemField('${item.uid}', 'recipientName', this.value)"
+                  onchange="updateCartItemField('${escapeHtml(item.uid)}', 'recipientName', this.value)"
                   class="px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-orange-500">
                 <input type="tel" required value="${escapeHtml(item.recipientPhone)}" placeholder="收件電話（手機或市話） *"
-                  onchange="updateCartItemField('${item.uid}', 'recipientPhone', this.value.replace(/-/g, '').trim())"
+                  onchange="updateCartItemField('${escapeHtml(item.uid)}', 'recipientPhone', this.value.replace(/-/g, '').trim())"
                   class="px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-orange-500">
               </div>
               <div class="grid grid-cols-3 gap-1.5">
-                <select onchange="onItemCityChange('${item.uid}', this.value)"
+                <select onchange="onItemCityChange('${escapeHtml(item.uid)}', this.value)"
                   class="px-2 py-1.5 text-xs border border-stone-300 rounded-lg bg-white">
                   ${cityOptions}
                 </select>
-                <select onchange="onItemDistrictChange('${item.uid}', this.value)"
+                <select onchange="onItemDistrictChange('${escapeHtml(item.uid)}', this.value)"
                   class="px-2 py-1.5 text-xs border border-stone-300 rounded-lg bg-white">
                   ${distOptions}
                 </select>
                 <input type="text" value="${escapeHtml(item.zipCode)}" placeholder="3碼區號" maxlength="6"
-                  onchange="updateCartItemField('${item.uid}', 'zipCode', this.value)"
+                  onchange="updateCartItemField('${escapeHtml(item.uid)}', 'zipCode', this.value)"
                   class="px-2 py-1.5 text-xs font-bold text-center bg-amber-50 border border-amber-300 rounded-lg text-amber-900">
               </div>
               <input type="text" required value="${escapeHtml(item.street)}" placeholder="詳細寄送地址（路街巷弄號樓） *"
-                onchange="onItemStreetInput('${item.uid}', this.value)"
+                onchange="onItemStreetInput('${escapeHtml(item.uid)}', this.value)"
                 class="w-full px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-orange-500">
             </div>
           `;
@@ -1204,12 +1203,11 @@
 
         return `
           <div class="bg-amber-50/70 p-3 rounded-xl border border-amber-200/90 text-xs space-y-2">
-            <!-- Header Row -->
             <div class="flex items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1">
                 <span class="px-1.5 py-0.5 rounded bg-[#4A321F] text-[#F3D878] text-[10px] font-black">#${idx + 1}</span>
-                <span class="font-black text-[#4A321F] text-sm">${item.varietyName}</span>
-                <span class="px-1.5 py-0.5 rounded bg-white border border-amber-200 font-bold text-amber-900">${item.size}</span>
+                <span class="font-black text-[#4A321F] text-sm">${escapeHtml(item.varietyName)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-white border border-amber-200 font-bold text-amber-900">${escapeHtml(item.size)}</span>
                 ${pricing.isPickup
                   ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">自取免運</span>`
                   : `<span class="text-[10px] font-bold text-amber-800 bg-amber-200/60 px-1.5 py-0.5 rounded">+運$${pricing.shippingUnit}/箱</span>`
@@ -1217,27 +1215,25 @@
               </div>
               <div class="flex items-center gap-2 shrink-0">
                 <span class="font-black text-stone-800 text-sm">NT$ ${pricing.totalSubtotal.toLocaleString()}</span>
-                <button type="button" onclick="removeCartItem('${item.uid}')" title="刪除此項目"
+                <button type="button" onclick="removeCartItem('${escapeHtml(item.uid)}')" title="刪除此項目"
                   class="text-stone-400 hover:text-red-600 font-bold px-1">✕</button>
               </div>
             </div>
 
-            <!-- Weight & Quantity Row -->
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-amber-200/50">
               <div class="flex items-center gap-1">
                 ${weightBtns}
               </div>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="decrementCartItem('${item.uid}')"
+                <button type="button" onclick="decrementCartItem('${escapeHtml(item.uid)}')"
                   class="w-6 h-6 rounded bg-white border border-stone-300 font-bold text-stone-600 hover:bg-red-50 hover:text-red-600 hover:border-red-300">-</button>
                 <span class="w-5 text-center font-black text-[#4A321F]">${item.qty}</span>
-                <button type="button" onclick="updateCartItemField('${item.uid}', 'qty', ${item.qty} + 1)"
+                <button type="button" onclick="updateCartItemField('${escapeHtml(item.uid)}', 'qty', ${item.qty} + 1)"
                   class="w-6 h-6 rounded bg-[#E67E22] text-white font-bold hover:bg-[#D35400]">+</button>
                 <span class="text-[11px] text-stone-500">箱</span>
               </div>
             </div>
 
-            <!-- Destination Mode Switcher -->
             <div class="pt-1 border-t border-amber-200/50 space-y-1.5">
               <div class="flex flex-wrap items-center gap-1">
                 <span class="text-[11px] font-bold text-stone-600 mr-1">配送：</span>
@@ -1280,10 +1276,6 @@
       if (targetEl) {
         targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-    }
-
-    function escapeHtml(str) {
-      return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
     // ==================== 6. BUYER HISTORY & POSTAL CODE HELPERS ====================
@@ -1381,32 +1373,24 @@
       const cleanVal = String(val || '').replace(/-/g, '').trim();
       const histEl = document.getElementById('history-phone-input');
       if (histEl && histEl.value !== cleanVal) histEl.value = cleanVal;
-      const norm = normalizePhone(cleanVal);
-      const statusEl = document.getElementById('history-lookup-status');
-      if (norm.length >= 8) {
-        const match = customerHistory.find(c => normalizePhone(c.buyerPhone) === norm);
-        if (match) {
-          applyCustomerHistory(match.buyerPhone, false);
-          if (statusEl) {
-            statusEl.textContent = `✅ 已帶入「${match.buyerName}」資料`;
-            statusEl.className = 'text-[11px] text-emerald-700 font-bold';
-          }
-        } else if (statusEl) {
-          statusEl.textContent = '查無此電話紀錄（可按帶入或直接於下方填寫）';
-          statusEl.className = 'text-[11px] text-stone-500 font-bold';
-        }
-      } else if (statusEl) {
-        statusEl.textContent = '輸入電話自動比對歷史資料';
-        statusEl.className = 'text-[11px] text-amber-700 font-bold';
-      }
     }
 
-    async function querySingleCustomerFromCloud(normPhone) {
-      // First check if already in memory (e.g. admin session or current session)
-      const localMatch = customerHistory.find(c => normalizePhone(c.buyerPhone) === normPhone);
+    async function querySingleCustomerFromCloud(normPhone, buyerName) {
+      const cleanName = String(buyerName || '').trim();
+      if (!isValidAnyPhone(normPhone) || !cleanName) return null;
+
+      const localMatch = customerHistory.find(
+        c => normalizePhone(c.buyerPhone) === normPhone && String(c.buyerName || '').trim() === cleanName
+      );
       if (localMatch) return localMatch;
+
       try {
-        const resp = await fetch(`${GAS_URL}?mode=lookupCustomer&phone=${encodeURIComponent(normPhone)}`);
+        const params = new URLSearchParams({
+          mode: 'lookupCustomer',
+          phone: normPhone,
+          name: cleanName
+        });
+        const resp = await fetch(`${GAS_URL}?${params.toString()}`);
         const json = await resp.json();
         if (json && json.status === 'ok' && json.customer && json.customer.buyerPhone) {
           const cust = {
@@ -1415,7 +1399,6 @@
             defaultRecipientPhone: normalizePhone(json.customer.defaultRecipientPhone) || normalizePhone(json.customer.buyerPhone),
             recipients: Array.isArray(json.customer.recipients) ? json.customer.recipients : []
           };
-          // Store only this single matched customer in memory for current session
           customerHistory = customerHistory.filter(x => normalizePhone(x.buyerPhone) !== cust.buyerPhone);
           customerHistory.push(cust);
           return cust;
@@ -1427,36 +1410,39 @@
     }
 
     async function lookupCustomerByPhone() {
-      const raw = document.getElementById('history-phone-input').value.trim();
-      const norm = normalizePhone(raw);
+      const rawPhone = document.getElementById('history-phone-input').value.trim();
+      const rawName = document.getElementById('history-name-input').value.trim();
+      const norm = normalizePhone(rawPhone);
       const statusEl = document.getElementById('history-lookup-status');
-      if (norm.length < 7) {
-        showToast('⚠️ 請輸入完整的手機或家用電話號碼（例如 0912345678 或 037932298）');
+
+      if (!isValidAnyPhone(norm) || !rawName) {
+        showToast('⚠️ 請同時輸入「完整電話」與「訂購人姓名」進行核對帶入');
         return;
       }
       if (statusEl) {
-        statusEl.textContent = '查詢歷史資料中...';
+        statusEl.textContent = '核對歷史資料中...';
         statusEl.className = 'text-[11px] text-blue-700 font-bold';
       }
-      const match = await querySingleCustomerFromCloud(norm);
+
+      const match = await querySingleCustomerFromCloud(norm, rawName);
       if (match) {
         applyCustomerHistory(match.buyerPhone, false);
         if (statusEl) {
-          statusEl.textContent = `✅ 已帶入「${match.buyerName}」資料`;
+          statusEl.textContent = `✅ 已核對並帶入「${match.buyerName}」資料`;
           statusEl.className = 'text-[11px] text-emerald-700 font-bold';
         }
       } else {
         document.getElementById('buyer-phone').value = norm;
+        document.getElementById('buyer-name').value = rawName;
         syncSameAsBuyer();
         if (statusEl) {
-          statusEl.textContent = '查無此電話紀錄（已為您填入電話，請繼續填寫姓名與地址）';
+          statusEl.textContent = '查無完全吻合的紀錄（已為您填入姓名與電話）';
           statusEl.className = 'text-[11px] text-stone-600 font-bold';
         }
-        showToast('查無此電話歷史紀錄，已幫您填入電話號碼，請於下方填寫姓名與地址');
+        showToast('查無相符歷史紀錄，已幫您填入姓名與電話，請繼續填寫地址');
       }
     }
 
-    let _lastSilentCheckedPhone = '';
     async function onBuyerPhoneInput(val) {
       const cleanVal = String(val || '').replace(/-/g, '').trim();
       const inputEl = document.getElementById('buyer-phone');
@@ -1464,30 +1450,6 @@
         inputEl.value = cleanVal;
       }
       syncSameAsBuyer();
-      const norm = normalizePhone(cleanVal);
-      const banner = document.getElementById('buyer-welcome-banner');
-      if (!isValidAnyPhone(norm)) {
-        if (banner) banner.classList.add('hidden');
-        return;
-      }
-      if (_lastSilentCheckedPhone === norm) return;
-      _lastSilentCheckedPhone = norm;
-
-      const match = await querySingleCustomerFromCloud(norm);
-      if (match && banner) {
-        const textEl = document.getElementById('buyer-welcome-text');
-        const btnEl = document.getElementById('buyer-welcome-apply-btn');
-        if (textEl) textEl.textContent = `👋 歡迎回來，${maskName(match.buyerName)}！偵測到您的歷史常用地址`;
-        if (btnEl) {
-          btnEl.onclick = () => {
-            applyCustomerHistory(match.buyerPhone, false);
-            banner.classList.add('hidden');
-          };
-        }
-        banner.classList.remove('hidden');
-      } else if (banner) {
-        banner.classList.add('hidden');
-      }
     }
 
     function toggleDefaultDeliveryFields() {
@@ -1495,10 +1457,6 @@
       document.getElementById('default-shipping-fields').classList.toggle('hidden', pickup);
       document.getElementById('default-pickup-info').classList.toggle('hidden', !pickup);
       renderCart();
-    }
-
-    function renderCustomerHistoryDropdown() {
-      // No longer populating a public dropdown of all customers; lookup is done by customer phone input.
     }
 
     function applyCustomerHistory(phoneKey, silent = false) {
@@ -1537,9 +1495,11 @@
     function clearBuyerForm() {
       const histInput = document.getElementById('history-phone-input');
       if (histInput) histInput.value = '';
+      const histNameInput = document.getElementById('history-name-input');
+      if (histNameInput) histNameInput.value = '';
       const statusEl = document.getElementById('history-lookup-status');
       if (statusEl) {
-        statusEl.textContent = '輸入手機自動比對歷史資料';
+        statusEl.textContent = '輸入電話與姓名帶入地址';
         statusEl.className = 'text-[11px] text-amber-700 font-bold';
       }
       document.getElementById('buyer-name').value = '';
@@ -1555,7 +1515,6 @@
 
     function rebuildCustomerHistoryFromOrders() {
       const map = new Map();
-      // Preserve any existing cloud-loaded or manually edited customers first
       customerHistory.forEach(c => {
         if (c.buyerPhone) {
           map.set(c.buyerPhone, {
@@ -1566,7 +1525,6 @@
         }
       });
 
-      // Merge from orders (only fill missing fields if customer was manually edited, or append new recipient addresses)
       [...orders].reverse().forEach(o => {
         const phone = normalizePhone(o.buyerPhone);
         if (!phone) return;
@@ -1617,8 +1575,6 @@
       });
 
       customerHistory = Array.from(map.values());
-      // PII kept in memory only; synced via Google Sheets
-      renderCustomerHistoryDropdown();
       renderAdminCustomers();
     }
 
@@ -1632,7 +1588,7 @@
     function generateOrderId(suffixIndex = '') {
       const d = new Date();
       const pad = n => String(n).padStart(2, '0');
-      const rand = Math.floor(100 + Math.random() * 900);
+      const rand = Math.floor(1000 + Math.random() * 9000);
       return `ORD-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${rand}${suffixIndex ? '-' + suffixIndex : ''}`;
     }
 
@@ -1646,89 +1602,6 @@
       return digits;
     }
 
-    async function saveDefaultBuyerToCloud() {
-      const buyerName = document.getElementById('buyer-name').value.trim();
-      const buyerPhone = normalizePhone(document.getElementById('buyer-phone').value.trim());
-      if (!buyerName || !buyerPhone) {
-        showToast('⚠️ 請先填寫「訂購人姓名」與「訂購人電話」再儲存！');
-        return;
-      }
-
-      const defaultIsPickup = isDefaultSelfPickup();
-      const defRecName = document.getElementById('default-recipient-name').value.trim() || buyerName;
-      const defRecPhone = normalizePhone(document.getElementById('default-recipient-phone').value.trim()) || buyerPhone;
-      const defZip = document.getElementById('default-zip').value.trim();
-      const defCity = document.getElementById('default-city').value;
-      const defDist = document.getElementById('default-district').value;
-      const defStreet = document.getElementById('default-address').value.trim();
-      const defFullAddr = composeFullAddress(defCity, defDist, defStreet);
-
-      if (!defaultIsPickup && !defFullAddr) {
-        showToast('⚠️ 請填寫「預設詳細地址」再儲存！');
-        return;
-      }
-
-      const existingIdx = customerHistory.findIndex(c => c.buyerPhone === buyerPhone);
-      const existing = existingIdx >= 0 ? customerHistory[existingIdx] : null;
-      const recipients = existing && Array.isArray(existing.recipients) ? [...existing.recipients] : [];
-
-      if (!defaultIsPickup && defFullAddr) {
-        const recKey = `${defRecName}|${defFullAddr}`;
-        if (!recipients.some(r => `${r.name}|${r.address}` === recKey)) {
-          recipients.unshift({
-            name: defRecName,
-            phone: defRecPhone,
-            zip: defZip,
-            address: defFullAddr
-          });
-        }
-      }
-
-      const customerProfile = {
-        customerId: existing ? existing.customerId : ('CUST-' + buyerPhone.slice(-4)),
-        buyerName,
-        buyerPhone,
-        defaultDeliveryMethod: defaultIsPickup ? '苗栗獅潭果園自取' : '宅配寄送',
-        defaultRecipientName: defRecName,
-        defaultRecipientPhone: defRecPhone,
-        defaultZip: defaultIsPickup ? '354' : defZip,
-        defaultAddress: defaultIsPickup ? '苗栗縣獅潭鄉新店村156之2號（果園自取）' : defFullAddr,
-        note: existing ? (existing.note || '') : '',
-        recipients,
-        fromSessionSubmit: true,
-        lastOrderTime: existing ? existing.lastOrderTime : formatNow()
-      };
-
-      if (existingIdx >= 0) {
-        customerHistory[existingIdx] = customerProfile;
-      } else {
-        customerHistory.unshift(customerProfile);
-      }
-
-      // PII kept in memory only; synced via Google Sheets
-      renderAdminCustomers();
-
-      try {
-        updateSyncBanner('syncing');
-        await fetch(GAS_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'upsertCustomer',
-            adminPassword: adminAuthPassword,
-            originalPhone: buyerPhone,
-            customer: customerProfile
-          })
-        });
-        updateSyncBanner('idle');
-        showToast(`✅ 已將「${buyerName}」的新預設收件人與地址更新至試算表！`);
-      } catch (err) {
-        updateSyncBanner('error');
-        showToast('⚠️ 雲端同步異常，資料已先暫存於本機');
-      }
-    }
-
     async function submitOrder(e) {
       e.preventDefault();
       if (cartItems.length === 0) {
@@ -1738,12 +1611,11 @@
 
       const buyerName = document.getElementById('buyer-name').value.trim();
       const buyerPhone = normalizePhone(document.getElementById('buyer-phone').value.trim());
-      if (!buyerName || !buyerPhone) {
-        showToast('⚠️ 請填寫訂購人姓名與電話！');
+      if (!buyerName || !isValidAnyPhone(buyerPhone)) {
+        showToast('⚠️ 請填寫正確的訂購人姓名與完整電話號碼！');
         return;
       }
 
-      // Resolve each independent cart item into its own shipping record
       const defaultIsPickup = isDefaultSelfPickup();
       const defRecName = document.getElementById('default-recipient-name').value.trim() || buyerName;
       const defRecPhone = normalizePhone(document.getElementById('default-recipient-phone').value.trim()) || buyerPhone;
@@ -1778,10 +1650,9 @@
           zipCode = defZip;
           address = defFullAddr;
         } else {
-          // custom recipient/address
           const cAddr = composeFullAddress(item.city, item.district, item.street);
-          if (!item.recipientName.trim() || !item.recipientPhone.trim() || !cAddr.trim()) {
-            showToast(`⚠️ 請完整填寫第 #${idx + 1} 項「${item.varietyName}」的寄送單位與地址`);
+          if (!item.recipientName.trim() || !isValidAnyPhone(normalizePhone(item.recipientPhone)) || !cAddr.trim()) {
+            showToast(`⚠️ 請完整填寫第 #${idx + 1} 項「${item.varietyName}」的寄送單位、電話與地址`);
             return;
           }
           recipientName = item.recipientName.trim();
@@ -1814,7 +1685,6 @@
       btn.disabled = true;
       btn.textContent = '訂單傳送並更新歷史資料中...';
 
-      // Save locally & update customer history with the newly entered Section 2 default recipient & address
       resolvedOrders.slice().reverse().forEach(o => orders.unshift(o));
 
       const existingCustIdx = customerHistory.findIndex(c => c.buyerPhone === buyerPhone);
@@ -1866,10 +1736,8 @@
       } else {
         customerHistory.unshift(customerProfile);
       }
-      // PII kept in memory only; synced via Google Sheets
       rebuildCustomerHistoryFromOrders();
 
-      // Sync each order + updated customer history to Google Sheets
       try {
         updateSyncBanner('syncing');
         for (const o of resolvedOrders) {
@@ -1880,7 +1748,6 @@
             body: JSON.stringify({ action: 'create', order: o, customer: customerProfile })
           });
         }
-
         updateSyncBanner('idle');
       } catch (err) {
         console.error(err);
@@ -1890,7 +1757,6 @@
       btn.disabled = false;
       btn.innerHTML = '<span>🍊</span> 確認送出鮮果預訂';
 
-      // Render confirmation modal
       const grandBoxes = resolvedOrders.reduce((s, o) => s + o.totalBoxes, 0);
       const grandTotal = resolvedOrders.reduce((s, o) => s + o.totalAmount, 0);
       document.getElementById('modal-order-summary').innerHTML = `
@@ -1935,18 +1801,18 @@
     }
 
     async function syncFromCloud(showNotification = false) {
-      // If admin is logged in, fetch full orders & customers via authenticated admin endpoint
       const isAdminVisible = !document.getElementById('admin-dashboard').classList.contains('hidden');
-      if (isAdminVisible && adminAuthPassword) {
+      if (isAdminVisible && adminAuthToken) {
         try {
           updateSyncBanner('syncing');
           const resp = await fetch(GAS_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'adminAuth', adminPassword: adminAuthPassword })
+            body: JSON.stringify({ action: 'adminAuth', adminToken: adminAuthToken })
           });
           const json = await resp.json();
           if (json && json.status === 'ok' && json.adminVerified === true) {
+            if (json.adminToken) adminAuthToken = json.adminToken;
             if (Array.isArray(json.orders)) {
               orders = json.orders.map(o => ({
                 ...o,
@@ -1968,6 +1834,10 @@
             updateSyncBanner('idle');
             if (showNotification) showToast('✅ 已與 Google 試算表完成最新同步！');
             return;
+          } else {
+            logoutAdmin(true);
+            showToast('⚠️ 登入憑證已逾時，請重新輸入管理密碼');
+            return;
           }
         } catch (err) {
           console.error(err);
@@ -1977,10 +1847,9 @@
         }
       }
 
-      // Public track view: query single record by exact phone or exact orderId without bulk download
       const qVal = (document.getElementById('track-query')?.value || '').trim();
       if (!qVal) {
-        if (showNotification) showToast('⚠️ 請先輸入完整電話號碼或完整訂單編號再查詢');
+        if (showNotification) showToast('⚠️ 請先輸入完整電話號碼再查詢');
         return;
       }
       await searchCustomerOrders(true);
@@ -2009,7 +1878,6 @@
       if (isPickup) return '苗栗縣獅潭鄉新店村（果園自取）';
       const s = String(addr || '').trim();
       if (!s) return '***';
-      // Show up to 鄉/鎮/市/區 if present, mask the rest
       const m = s.match(/^(.+?[縣市].+?[鄉鎮市區])/);
       if (m) return m[1] + ' ***（個資已遮罩）';
       return s.slice(0, Math.min(6, s.length)) + '***（個資已遮罩）';
@@ -2064,13 +1932,6 @@
         if (isRecPhoneValid) params.set('recipientPhone', normRecPhone);
         const resp = await fetch(`${GAS_URL}?${params.toString()}`);
         const json = await resp.json();
-        if (json && json.status === 'unauthorized') {
-          container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-xs text-amber-900 bg-amber-50 border border-amber-200 space-y-1">
-            <p class="font-black">⚠️ 後端尚未啟用「查詢出貨」模式（mode=track）</p>
-            <p>請確認 Google Apps Script 已更新最新指令碼並重新「部署 → 管理部署作業 → 建立新版本」。</p>
-          </div>`;
-          return;
-        }
         if (json && json.status === 'ok' && Array.isArray(json.orders)) {
           serverTrackResults = json.orders.map(o => {
             const isMasked = o.masked === true || String(o.buyerPhone || '').includes('*') || String(o.recipientPhone || '').includes('*');
@@ -2106,11 +1967,8 @@
       }
 
       const anyVerified = matched.some(o => o.recipientVerified === true);
-      const isBackendV27 = matched.some(o => typeof o.recipientVerified === 'boolean');
       if (isRecPhoneValid) {
-        if (!isBackendV27) {
-          showToast('⚠️ Google Apps Script 尚未部署最新版本，請先更新部署為新版本');
-        } else if (anyVerified) {
+        if (anyVerified) {
           showToast('✅ 已核對收件人電話，可修改或刪除符合的未出貨訂單');
         } else {
           showToast('⚠️ 輸入的收件人電話與試算表該筆收件人電話不符');
@@ -2158,9 +2016,7 @@
              </div>`;
         } else {
           const mismatchHint = isRecPhoneValid
-            ? (!isBackendV27
-                ? `⚠️ 後端 Google Apps Script 尚未部署最新版本（尚未支援「收件人電話核對」），請園主至 Apps Script 貼上最新指令碼並選擇「建立新版本」重新部署。`
-                : `⚠️ 您輸入的收件人電話（${escapeHtml(normRecPhone)}）與試算表紀錄的收件人電話（${escapeHtml(o.recipientPhone || '未填')}）不符，無法解鎖修改／刪除。`)
+            ? `⚠️ 您輸入的收件人電話（${escapeHtml(normRecPhone)}）與試算表紀錄的收件人電話不符，無法解鎖修改／刪除。`
             : `🔐 如需修改或刪除此訂單，請於上方「收件人電話」欄位輸入本筆的收件人電話後再按「立即查詢」。`;
           actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-amber-200/70 flex items-center justify-between gap-2">
                <span class="text-[11px] ${isRecPhoneValid ? 'text-rose-700 font-bold' : 'text-stone-600'}">${mismatchHint}</span>
@@ -2297,7 +2153,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
             <label class="block text-[11px] font-bold text-stone-700 mb-0.5">備註</label>
-            <input type="text" id="cust-edit-note-${escapeHtml(orderId)}" value="${escapeHtml(target.note || '')}"
+            <input type="text" id="cust-edit-note-${escapeHtml(orderId)}" maxlength="200" value="${escapeHtml(target.note || '')}"
               class="w-full px-2 py-1.5 border border-stone-300 rounded-lg bg-white">
           </div>
           <div>
@@ -2370,26 +2226,27 @@
       const note = document.getElementById(`cust-edit-note-${orderId}`).value.trim();
       const totalAmount = Math.max(0, Number(document.getElementById(`cust-edit-amount-${orderId}`).value) || 0);
 
-      if (method !== '苗栗獅潭果園自取' && (!recName || !recPhone || !address)) {
+      if (method !== '苗栗獅潭果園自取' && (!recName || !isValidAnyPhone(recPhone) || !address)) {
         showToast('⚠️ 請填寫完整的收件人、電話與收件地址');
         return;
       }
 
-      target.deliveryMethod = method;
-      target.recipientName = recName;
-      target.recipientPhone = recPhone;
-      target.zipCode = zipCode;
-      target.address = address;
-      target.itemsText = `${vName}(${size}-${weight}斤裝)x${qty}`;
-      target.totalBoxes = qty;
-      target.totalAmount = totalAmount;
-      target.note = note;
+      const verifyPhone = normalizePhone((document.getElementById('track-query')?.value || '').trim());
+      const verifyRecipientPhone = normalizePhone((document.getElementById('track-recipient-phone')?.value || '').trim());
 
-      searchCustomerOrders();
-      renderAdminOrders();
+      const updatedPayload = {
+        ...target,
+        deliveryMethod: method,
+        recipientName: recName,
+        recipientPhone: recPhone,
+        zipCode,
+        address,
+        itemsText: `${vName}(${size}-${weight}斤裝)x${qty}`,
+        totalBoxes: qty,
+        totalAmount,
+        note
+      };
 
-      const verifyPhone = normalizePhone((document.getElementById('track-query')?.value || '').trim()) || target.buyerPhone;
-      const verifyRecipientPhone = normalizePhone((document.getElementById('track-recipient-phone')?.value || '').trim()) || target.recipientPhone;
       try {
         updateSyncBanner('syncing');
         const resp = await fetch(GAS_URL, {
@@ -2399,7 +2256,7 @@
             action: 'updateOrder',
             verifyPhone: verifyPhone,
             verifyRecipientPhone: verifyRecipientPhone,
-            order: target
+            order: updatedPayload
           })
         });
         const json = await resp.json();
@@ -2409,6 +2266,12 @@
           await searchCustomerOrders(true);
           return;
         }
+        Object.assign(target, updatedPayload);
+        // 若顧客修改了收件人電話，同步更新查詢框方便繼續檢視
+        const recInput = document.getElementById('track-recipient-phone');
+        if (recInput) recInput.value = recPhone;
+        await searchCustomerOrders(true);
+        renderAdminOrders();
         updateSyncBanner('idle');
         showToast(`✅ 已更新訂單（${orderId}）並同步試算表`);
       } catch (err) {
@@ -2428,8 +2291,8 @@
         return;
       }
 
-      const verifyPhone = normalizePhone((document.getElementById('track-query')?.value || '').trim()) || target.buyerPhone;
-      const verifyRecipientPhone = normalizePhone((document.getElementById('track-recipient-phone')?.value || '').trim()) || target.recipientPhone;
+      const verifyPhone = normalizePhone((document.getElementById('track-query')?.value || '').trim());
+      const verifyRecipientPhone = normalizePhone((document.getElementById('track-recipient-phone')?.value || '').trim());
       try {
         updateSyncBanner('syncing');
         const resp = await fetch(GAS_URL, {
@@ -2450,7 +2313,7 @@
           return;
         }
         orders = orders.filter(o => o.orderId !== orderId);
-        searchCustomerOrders();
+        await searchCustomerOrders(true);
         renderAdminOrders();
         updateSyncBanner('idle');
         showToast(`🗑️ 已刪除訂單（${orderId}）並同步試算表`);
@@ -2460,9 +2323,8 @@
       }
     }
 
-
     // ==================== 9. ADMIN DASHBOARD ====================
-    let adminAuthPassword = '';
+    let adminAuthToken = '';
 
     async function loginAdmin() {
       const pw = document.getElementById('admin-password').value.trim();
@@ -2472,15 +2334,15 @@
       }
       showToast('正在驗證管理密碼...');
       try {
-        // Send password via POST body instead of URL query string
         const resp = await fetch(GAS_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ action: 'adminAuth', adminPassword: pw })
         });
         const json = await resp.json();
-        if (json && json.status === 'ok' && json.adminVerified === true) {
-          adminAuthPassword = pw;
+        document.getElementById('admin-password').value = '';
+        if (json && json.status === 'ok' && json.adminVerified === true && json.adminToken) {
+          adminAuthToken = json.adminToken;
           if (Array.isArray(json.orders)) {
             orders = json.orders.map(o => ({
               ...o,
@@ -2497,7 +2359,6 @@
               recipients: Array.isArray(c.recipients) ? c.recipients : []
             }));
           }
-          document.getElementById('admin-password').value = '';
           document.getElementById('admin-login-box').classList.add('hidden');
           document.getElementById('admin-dashboard').classList.remove('hidden');
           renderAdminCustomers();
@@ -2507,9 +2368,33 @@
         }
         showToast('❌ 密碼錯誤');
       } catch (err) {
+        document.getElementById('admin-password').value = '';
         console.error(err);
         showToast('⚠️ 密碼驗證連線失敗，請確認 Apps Script 已更新並部署');
       }
+    }
+
+    async function logoutAdmin(silent = false) {
+      const tokenToRevoke = adminAuthToken;
+      adminAuthToken = '';
+      orders = [];
+      customerHistory = [];
+      document.getElementById('admin-dashboard').classList.add('hidden');
+      document.getElementById('admin-login-box').classList.remove('hidden');
+      document.getElementById('admin-orders-list').innerHTML = '';
+      document.getElementById('admin-customers-list').innerHTML = '';
+
+      if (tokenToRevoke) {
+        try {
+          await fetch(GAS_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'adminLogout', adminToken: tokenToRevoke })
+          });
+        } catch (e) {}
+      }
+      if (!silent) showToast('🚪 已安全登出管理後台');
     }
 
     function copyDirectLink() {
@@ -2576,8 +2461,8 @@
       const defaultAddress = composeFullAddress(city, dist, rawAddr);
       const note = document.getElementById('edit-cust-note').value.trim();
 
-      if (!buyerName || !buyerPhone) {
-        showToast('⚠️ 請填寫訂購人姓名與手機號碼');
+      if (!buyerName || !isValidAnyPhone(buyerPhone)) {
+        showToast('⚠️ 請填寫訂購人姓名與正確的電話號碼');
         return;
       }
 
@@ -2618,7 +2503,6 @@
         customerHistory.unshift(updatedCustomer);
       }
 
-      // PII kept in memory only; synced via Google Sheets
       renderAdminCustomers();
       closeCustomerEditor();
 
@@ -2632,7 +2516,7 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'upsertCustomer',
-            adminPassword: adminAuthPassword,
+            adminToken: adminAuthToken,
             originalPhone: origPhone || buyerPhone,
             customer: updatedCustomer
           })
@@ -2702,7 +2586,7 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'updateStatus',
-            adminPassword: adminAuthPassword,
+            adminToken: adminAuthToken,
             orderId: orderId,
             status: newStatus,
             shipped: newStatus === '已出貨',
@@ -2734,7 +2618,7 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'toggleShipped',
-            adminPassword: adminAuthPassword,
+            adminToken: adminAuthToken,
             orderId: orderId,
             shipped: checked,
             shippedTime: shippedTime
@@ -2787,7 +2671,7 @@
         prepEl.innerHTML = `<span class="text-stone-400">目前無待出貨品項</span>`;
       } else {
         prepEl.innerHTML = prepEntries.map(([label, count]) =>
-          `<span class="px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-900 font-bold">${label}：${count} 箱</span>`
+          `<span class="px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-900 font-bold">${escapeHtml(label)}：${count} 箱</span>`
         ).join('');
       }
 
@@ -2832,21 +2716,21 @@
             <div class="flex flex-wrap md:flex-col items-end gap-2 shrink-0">
               ${!isVoid ? `
               <label class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 ${isShipped ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-stone-300 bg-stone-50 text-stone-800 hover:border-emerald-500'} font-black text-xs transition select-none">
-                <input type="checkbox" ${isShipped ? 'checked' : ''} onchange="toggleShipment('${o.orderId}', this.checked)" class="w-4 h-4 rounded accent-emerald-600">
+                <input type="checkbox" ${isShipped ? 'checked' : ''} onchange="toggleShipment('${escapeHtml(o.orderId)}', this.checked)" class="w-4 h-4 rounded accent-emerald-600">
                 <span>${isShipped ? `✅ 已出貨 (${escapeHtml(o.shippedTime)})` : '打勾確認已出貨'}</span>
               </label>` : `<span class="px-3 py-1.5 rounded-xl bg-rose-100 text-rose-800 font-black text-xs">🚫 已作廢（待顧客刪除或恢復）</span>`}
 
               <div class="flex flex-wrap items-center justify-end gap-1.5">
-                <select onchange="setOrderStatus('${o.orderId}', this.value)"
+                <select onchange="setOrderStatus('${escapeHtml(o.orderId)}', this.value)"
                   class="px-2 py-1 rounded-lg border border-stone-300 bg-white text-stone-700 text-[11px] font-bold">
                   <option value="待出貨" ${o.status === '待出貨' ? 'selected' : ''}>狀態：待出貨</option>
                   <option value="已出貨" ${o.status === '已出貨' ? 'selected' : ''}>狀態：已出貨</option>
                   <option value="已作廢" ${o.status === '已作廢' ? 'selected' : ''}>狀態：已作廢</option>
                 </select>
-                <button onclick="copyShippingLabel('${o.orderId}')" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-bold">
+                <button onclick="copyShippingLabel('${escapeHtml(o.orderId)}')" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-bold">
                   📋 複製寄件資料
                 </button>
-                <button onclick="copyLineNotify('${o.orderId}')" class="px-2.5 py-1 rounded-lg bg-[#06C755]/15 hover:bg-[#06C755]/25 text-[#059640] text-[11px] font-bold">
+                <button onclick="copyLineNotify('${escapeHtml(o.orderId)}')" class="px-2.5 py-1 rounded-lg bg-[#06C755]/15 hover:bg-[#06C755]/25 text-[#059640] text-[11px] font-bold">
                   💬 複製 LINE 通知
                 </button>
               </div>
@@ -2877,13 +2761,21 @@
       navigator.clipboard.writeText(text).then(() => showToast('💬 已複製 LINE 出貨通知訊息！'));
     }
 
+    function sanitizeCsvCell(val) {
+      let s = String(val ?? '');
+      if (/^[=+\-@]/.test(s)) {
+        s = "'" + s;
+      }
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
     function exportCSV() {
       const headers = ['訂單編號','訂購時間','訂購人姓名','訂購人電話','取貨方式','收件人姓名','收件人電話','郵遞區號','收件地址','訂購明細','總箱數','預估總金額','備註','出貨狀態','出貨確認時間'];
       const rows = orders.map(o => [
         o.orderId, o.orderTime, o.buyerName, o.buyerPhone, o.deliveryMethod,
         o.recipientName, o.recipientPhone, o.zipCode, o.address, o.itemsText,
         o.totalBoxes, o.totalAmount, o.note, o.status, o.shippedTime
-      ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+      ].map(sanitizeCsvCell).join(','));
       const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
