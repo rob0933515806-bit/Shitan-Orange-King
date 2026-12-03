@@ -306,10 +306,20 @@
         <h2 class="text-xl font-black text-[#4A321F] mb-1">📦 顧客預訂與出貨進度查詢</h2>
         <p class="text-xs text-stone-500 mb-4">請輸入<strong>完整手機號碼</strong>、<strong>完整市話號碼（含區碼）</strong>或<strong>完整訂單編號</strong>，即時查看每件鮮果的出貨狀態。</p>
 
-        <div class="flex flex-col sm:flex-row gap-2.5">
-          <input type="text" id="track-query" placeholder="請輸入完整電話（如 0912345678）或完整訂單編號（如 ORD-...）"
+        <p class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3">
+          💡 若需「<strong>修改</strong>」或「<strong>刪除</strong>」尚未出貨的訂單，請同時填寫「<strong>訂購人電話</strong>」與「<strong>訂單編號</strong>」進行雙重核對。
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+          <input type="text" id="track-query" placeholder="訂購人電話（例：0912345678 或 037932298）"
             onkeydown="if(event.key==='Enter') searchCustomerOrders()"
-            class="flex-1 px-4 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+            class="px-4 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+          <input type="text" id="track-order-id" placeholder="訂單編號（例：ORD-20261203-123，選填／修改刪除必填）"
+            onkeydown="if(event.key==='Enter') searchCustomerOrders()"
+            class="px-4 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+
+        <div class="flex flex-wrap gap-2">
           <button onclick="searchCustomerOrders()"
             class="px-6 py-2.5 rounded-xl bg-[#4A321F] hover:bg-[#3A2516] text-[#F3D878] font-bold text-sm transition shrink-0">
             立即查詢
@@ -1569,6 +1579,7 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'upsertCustomer',
+            adminPassword: adminAuthPassword,
             originalPhone: buyerPhone,
             customer: customerProfile
           })
@@ -1668,7 +1679,6 @@
 
       // Save locally & update customer history with the newly entered Section 2 default recipient & address
       resolvedOrders.slice().reverse().forEach(o => orders.unshift(o));
-      localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
 
       const existingCustIdx = customerHistory.findIndex(c => c.buyerPhone === buyerPhone);
       const existingCust = existingCustIdx >= 0 ? customerHistory[existingCustIdx] : null;
@@ -1778,68 +1788,52 @@
     }
 
     async function syncFromCloud(showNotification = false) {
-      const cachedOrders = localStorage.getItem(STORAGE_ORDERS_KEY);
-      if (cachedOrders) {
-        try { orders = JSON.parse(cachedOrders); } catch (e) {}
-      }
-      const cachedCust = localStorage.getItem(STORAGE_CUSTOMERS_KEY);
-      if (cachedCust) {
-        try { customerHistory = JSON.parse(cachedCust); } catch (e) {}
-      }
-      rebuildCustomerHistoryFromOrders();
-
-      try {
-        updateSyncBanner('syncing');
-        const res = await fetch(GAS_URL);
-        const json = await res.json();
-        if (json && json.status === 'ok' && Array.isArray(json.orders)) {
-          orders = json.orders.map(o => ({
-            ...o,
-            buyerPhone: normalizePhone(o.buyerPhone) || String(o.buyerPhone || ''),
-            recipientPhone: normalizePhone(o.recipientPhone) || String(o.recipientPhone || '')
-          })).reverse();
-          localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
-
-          if (Array.isArray(json.customers)) {
-            json.customers.forEach(c => {
-              const phone = normalizePhone(c.buyerPhone);
-              if (!phone) return;
-              const idx = customerHistory.findIndex(x => x.buyerPhone === phone);
-              const normalizedCust = {
+      // If admin is logged in, fetch full orders & customers via authenticated admin endpoint
+      const isAdminVisible = !document.getElementById('admin-dashboard').classList.contains('hidden');
+      if (isAdminVisible && adminAuthPassword) {
+        try {
+          updateSyncBanner('syncing');
+          const resp = await fetch(`${GAS_URL}?mode=admin&pw=${encodeURIComponent(adminAuthPassword)}`);
+          const json = await resp.json();
+          if (json && json.status === 'ok' && json.adminVerified === true) {
+            if (Array.isArray(json.orders)) {
+              orders = json.orders.map(o => ({
+                ...o,
+                buyerPhone: normalizePhone(o.buyerPhone) || String(o.buyerPhone || ''),
+                recipientPhone: normalizePhone(o.recipientPhone) || String(o.recipientPhone || '')
+              })).reverse();
+            }
+            if (Array.isArray(json.customers)) {
+              customerHistory = json.customers.map(c => ({
                 ...c,
-                buyerPhone: phone,
-                defaultRecipientPhone: normalizePhone(c.defaultRecipientPhone) || phone,
+                buyerPhone: normalizePhone(c.buyerPhone) || String(c.buyerPhone || ''),
+                defaultRecipientPhone: normalizePhone(c.defaultRecipientPhone) || normalizePhone(c.buyerPhone) || '',
                 note: c.note || '',
                 recipients: Array.isArray(c.recipients) ? c.recipients : []
-              };
-              if (idx >= 0) {
-                // Keep richer recipients array if local had more, otherwise trust cloud fields
-                const mergedRecs = [...normalizedCust.recipients];
-                (customerHistory[idx].recipients || []).forEach(r => {
-                  if (!mergedRecs.some(mr => `${mr.name}|${mr.address}` === `${r.name}|${r.address}`)) {
-                    mergedRecs.push(r);
-                  }
-                });
-                customerHistory[idx] = { ...customerHistory[idx], ...normalizedCust, recipients: mergedRecs };
-              } else {
-                customerHistory.push(normalizedCust);
-              }
-            });
+              }));
+            }
+            renderAdminCustomers();
+            renderAdminOrders();
+            updateSyncBanner('idle');
+            if (showNotification) showToast('✅ 已與 Google 試算表完成最新同步！');
+            return;
           }
-          rebuildCustomerHistoryFromOrders();
-          updateSyncBanner('idle');
-          if (showNotification) showToast('✅ 已與 Google 試算表完成最新同步！');
+        } catch (err) {
+          console.error(err);
+          updateSyncBanner('error');
+          if (showNotification) showToast('⚠️ 後台同步失敗，請重新登入');
+          return;
         }
-      } catch (err) {
-        console.error(err);
-        updateSyncBanner('error');
-        if (showNotification) showToast('⚠️ 無法讀取試算表，請確認部署權限');
       }
 
-      renderAdminOrders();
-      if (!document.getElementById('view-track').classList.contains('hidden')) {
-        searchCustomerOrders();
+      // Public track view: query single record by exact phone or exact orderId without bulk download
+      const qVal = (document.getElementById('track-query')?.value || '').trim();
+      if (!qVal) {
+        if (showNotification) showToast('⚠️ 請先輸入完整電話號碼或完整訂單編號再查詢');
+        return;
       }
+      await searchCustomerOrders(true);
+      if (showNotification) showToast('🔄 已重新查詢最新狀態');
     }
 
     // ==================== 8. CUSTOMER TRACKING ====================
@@ -1870,21 +1864,21 @@
       return s.slice(0, Math.min(6, s.length)) + '***（個資已遮罩）';
     }
 
-    function searchCustomerOrders() {
-      const rawQ = document.getElementById('track-query').value.trim().toLowerCase();
-      const digitsQ = rawQ.replace(/\D/g, '').replace(/^0+/, '');
+    async function searchCustomerOrders(forceFetch = false) {
+      const rawPhone = (document.getElementById('track-query')?.value || '').trim().toLowerCase();
+      const rawOrderId = (document.getElementById('track-order-id')?.value || '').trim().toLowerCase();
       const container = document.getElementById('track-results');
 
-      if (!rawQ) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-400 border border-stone-200">請輸入訂購電話或訂單編號進行查詢</div>`;
+      if (!rawPhone && !rawOrderId) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-400 border border-stone-200">請輸入訂購人電話或訂單編號進行查詢</div>`;
         return;
       }
 
-      const normQueryPhone = normalizePhone(rawQ);
-      const isPhoneQuery = isValidFullTaiwanPhone(normQueryPhone);
-      const isOrderIdQuery = /^ord-\d{8}-\d+(?:-\d+)?$/i.test(rawQ);
+      const normQueryPhone = normalizePhone(rawPhone);
+      const isPhoneValid = normQueryPhone ? isValidFullTaiwanPhone(normQueryPhone) : false;
+      const isOrderIdValid = rawOrderId ? /^ord-\d{8}-\d+(?:-\d+)?$/i.test(rawOrderId) : false;
 
-      if (!isPhoneQuery && !isOrderIdQuery) {
+      if ((rawPhone && !isPhoneValid) || (rawOrderId && !isOrderIdValid)) {
         container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-rose-700 bg-rose-50/40 border border-rose-200 space-y-1">
           <p class="font-black">⚠️ 請輸入「完整電話號碼」或「完整訂單編號」進行查詢</p>
           <p class="text-xs text-stone-600">支援完整手機（如 0912345678）、完整市話（含區碼全碼，如 037932298）或完整訂單編號（如 ORD-20261203-123）。</p>
@@ -1892,36 +1886,70 @@
         return;
       }
 
-      const matched = orders.filter(o => {
-        if (isOrderIdQuery) {
-          return String(o.orderId || '').trim().toLowerCase() === rawQ;
+      // Fetch matching records from GAS if not already loaded in memory or if forceFetch is requested
+      if (true) {
+        try {
+          const params = new URLSearchParams({ mode: 'track' });
+          if (isPhoneValid) params.set('phone', normQueryPhone);
+          if (isOrderIdValid) params.set('orderId', rawOrderId.toUpperCase());
+          const resp = await fetch(`${GAS_URL}?${params.toString()}`);
+          const json = await resp.json();
+          if (json && json.status === 'unauthorized') {
+            container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-xs text-amber-900 bg-amber-50 border border-amber-200 space-y-1">
+              <p class="font-black">⚠️ 後端尚未啟用「查詢出貨」模式（mode=track）</p>
+              <p>請確認 Google Apps Script 已更新最新指令碼並重新「部署 → 管理部署作業 → 建立新版本」。</p>
+            </div>`;
+            return;
+          }
+          if (json && json.status === 'ok' && Array.isArray(json.orders)) {
+            const fetched = json.orders.map(o => ({
+              ...o,
+              buyerPhone: normalizePhone(o.buyerPhone) || String(o.buyerPhone || ''),
+              recipientPhone: normalizePhone(o.recipientPhone) || String(o.recipientPhone || '')
+            }));
+            fetched.forEach(fo => {
+              const idx = orders.findIndex(existing => existing.orderId === fo.orderId);
+              if (idx >= 0) orders[idx] = fo;
+              else orders.unshift(fo);
+            });
+          }
+        } catch (err) {
+          console.error(err);
         }
-        return normalizePhone(o.buyerPhone) === normQueryPhone ||
-          normalizePhone(o.recipientPhone) === normQueryPhone;
+      }
+
+      const matched = orders.filter(o => {
+        const phoneOk = !isPhoneValid || (normalizePhone(o.buyerPhone) === normQueryPhone || normalizePhone(o.recipientPhone) === normQueryPhone);
+        const orderOk = !isOrderIdValid || (String(o.orderId || '').trim().toLowerCase() === rawOrderId);
+        return phoneOk && orderOk;
       });
 
       if (matched.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200">查無符合「${escapeHtml(rawQ)}」的預訂紀錄，請確認電話號碼是否正確。</div>`;
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200">查無符合「${escapeHtml(rawOrderId || rawPhone)}」的預訂紀錄，請確認資料是否正確。</div>`;
         return;
       }
+
+      const dualVerified = isPhoneValid && isOrderIdValid;
 
       container.innerHTML = matched.map(o => {
         const isShipped = o.status === '已出貨';
         const isVoid = o.status === '已作廢';
         const borderClass = isVoid ? 'border-rose-500 bg-rose-50/20' : (isShipped ? 'border-emerald-600' : 'border-orange-500');
         const badgeHtml = isVoid
-          ? `<span class="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-black">🚫 已作廢${o.shippedTime ? `（${o.shippedTime}）` : ''}</span>`
+          ? `<span class="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-black">🚫 已作廢${o.shippedTime ? `（${escapeHtml(o.shippedTime)}）` : ''}</span>`
           : (isShipped
-            ? `<span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">🔒 已出貨鎖定（${o.shippedTime || '已寄出'}）</span>`
-            : `<span class="px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-black">⏳ 鮮果排單採收中（待出貨・可修改/刪除）</span>`
+            ? `<span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">🔒 已出貨鎖定（${escapeHtml(o.shippedTime || '已寄出')}）</span>`
+            : `<span class="px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-black">⏳ 鮮果排單採收中（待出貨）</span>`
           );
 
-        const actionBarHtml = isShipped
-          ? `<div class="pt-2.5 mt-2 border-t border-emerald-200/70 flex items-center justify-between gap-2">
+        let actionBarHtml = '';
+        if (isShipped) {
+          actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-emerald-200/70 flex items-center justify-between gap-2">
                <span class="text-[11px] text-emerald-800 font-bold">🔒 園主已確認出貨，此訂單已鎖定無法修改或刪除。如需協助請聯繫園主 0963-678-217。</span>
-             </div>`
-          : `<div class="pt-2.5 mt-2 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-2">
-               <span class="text-[11px] text-stone-500">${isVoid ? '此訂單已作廢，您可直接修改或刪除。' : '尚未出貨，您可修改箱數/寄送資訊或刪除訂單。'}</span>
+             </div>`;
+        } else if (dualVerified) {
+          actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-2">
+               <span class="text-[11px] text-emerald-800 font-bold">✅ 已核對電話與訂單編號，可修改或刪除此未出貨訂單。</span>
                <div class="flex items-center gap-2 shrink-0">
                  <button type="button" onclick="openCustomerOrderEditor('${escapeHtml(o.orderId)}')"
                    class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black transition">
@@ -1935,12 +1963,17 @@
              </div>
              <div id="edit-order-box-${escapeHtml(o.orderId)}" class="hidden mt-3 pt-3 border-t-2 border-amber-300 bg-amber-50/70 rounded-xl p-3 space-y-2.5 text-xs">
              </div>`;
+        } else {
+          actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-amber-200/70 flex items-center justify-between gap-2">
+               <span class="text-[11px] text-stone-500">🔐 如需修改或刪除此訂單，請於上方同時輸入「<strong>訂購人電話</strong>」與「<strong>訂單編號</strong>（<code class="font-mono">${escapeHtml(o.orderId)}</code>）」後重新查詢。</span>
+             </div>`;
+        }
 
         return `
           <div class="bg-white rounded-2xl p-5 card-shadow border-l-4 ${borderClass} space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span class="text-xs font-mono text-stone-400">${o.orderId}</span>
+                <span class="text-xs font-mono text-stone-400">${escapeHtml(o.orderId)}</span>
                 <h3 class="text-base font-black text-[#4A321F]">${escapeHtml(maskName(o.buyerName))} 訂購 → 收件：${escapeHtml(maskName(o.recipientName))}</h3>
               </div>
               ${badgeHtml}
@@ -1948,7 +1981,7 @@
             <div class="text-xs text-stone-600 space-y-1 pt-2 border-t border-stone-100">
               <p><strong>訂購內容：</strong>${escapeHtml(o.itemsText)}（共 ${o.totalBoxes} 箱 ／ NT$ ${Number(o.totalAmount).toLocaleString()}）</p>
               <p><strong>配送方式：</strong>${escapeHtml(o.deliveryMethod)} → ${escapeHtml(maskName(o.recipientName))}（${escapeHtml(maskPhone(o.recipientPhone))}）</p>
-              <p><strong>送達地址：</strong>${o.zipCode ? `[${escapeHtml(o.zipCode)}] ` : ''}${escapeHtml(maskAddress(o.address, o.deliveryMethod === '苗栗獅潭果園自取'))}</p>
+              <p><strong>送達地址：</strong>${escapeHtml(maskAddress(o.address, o.deliveryMethod === '苗栗獅潭果園自取'))}</p>
               ${o.note ? `<p><strong>備註：</strong>${escapeHtml(o.note)}</p>` : ''}
               <p class="text-stone-400">下單時間：${escapeHtml(o.orderTime)}</p>
             </div>
@@ -2154,7 +2187,6 @@
       target.totalAmount = totalAmount;
       target.note = note;
 
-      localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
       searchCustomerOrders();
       renderAdminOrders();
 
@@ -2189,7 +2221,6 @@
       }
 
       orders = orders.filter(o => o.orderId !== orderId);
-      localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
       searchCustomerOrders();
       renderAdminOrders();
 
@@ -2202,6 +2233,7 @@
           body: JSON.stringify({
             action: 'deleteOrder',
             orderId: orderId,
+            phone: normalizePhone((document.getElementById('track-query')?.value || '').trim()),
             allowAnyNonShipped: true
           })
         });
@@ -2381,6 +2413,7 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'upsertCustomer',
+            adminPassword: adminAuthPassword,
             originalPhone: origPhone || buyerPhone,
             customer: updatedCustomer
           })
@@ -2440,7 +2473,6 @@
       target.status = newStatus;
       target.shippedTime = statusTime;
 
-      localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
       renderAdminOrders();
 
       try {
@@ -2451,6 +2483,7 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'updateStatus',
+            adminPassword: adminAuthPassword,
             orderId: orderId,
             status: newStatus,
             shipped: newStatus === '已出貨',
@@ -2472,7 +2505,6 @@
       target.status = checked ? '已出貨' : '待出貨';
       target.shippedTime = shippedTime;
 
-      localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
       renderAdminOrders();
 
       try {
@@ -2483,6 +2515,7 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'toggleShipped',
+            adminPassword: adminAuthPassword,
             orderId: orderId,
             shipped: checked,
             shippedTime: shippedTime
@@ -2563,25 +2596,25 @@
           <div class="p-4 rounded-xl border ${cardStyle} flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div class="space-y-1 text-xs">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono font-bold text-stone-500">${o.orderId}</span>
-                <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">${o.deliveryMethod}</span>
+                <span class="font-mono font-bold text-stone-500">${escapeHtml(o.orderId)}</span>
+                <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">${escapeHtml(o.deliveryMethod)}</span>
                 ${isVoid ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-black">🚫 已作廢</span>` : ''}
-                <span class="text-stone-400">${o.orderTime}</span>
+                <span class="text-stone-400">${escapeHtml(o.orderTime)}</span>
               </div>
               <p class="text-sm font-black text-[#4A321F]">
-                訂購人：${o.buyerName}（${o.buyerPhone}）
-                ${o.recipientName !== o.buyerName ? ` → 收件單位：${o.recipientName}（${o.recipientPhone}）` : ''}
+                訂購人：${escapeHtml(o.buyerName)}（${escapeHtml(o.buyerPhone)}）
+                ${o.recipientName !== o.buyerName ? ` → 收件單位：${escapeHtml(o.recipientName)}（${escapeHtml(o.recipientPhone)}）` : ''}
               </p>
-              <p class="text-stone-700"><strong>地址：</strong>${o.zipCode ? `[${o.zipCode}] ` : ''}${o.address}</p>
-              <p class="text-orange-800 font-bold"><strong>明細：</strong>${o.itemsText}（共 ${o.totalBoxes} 箱 ／ NT$ ${Number(o.totalAmount).toLocaleString()}）</p>
-              ${o.note ? `<p class="text-stone-500"><strong>備註：</strong>${o.note}</p>` : ''}
+              <p class="text-stone-700"><strong>地址：</strong>${o.zipCode ? `[${escapeHtml(o.zipCode)}] ` : ''}${escapeHtml(o.address)}</p>
+              <p class="text-orange-800 font-bold"><strong>明細：</strong>${escapeHtml(o.itemsText)}（共 ${Number(o.totalBoxes) || 0} 箱 ／ NT$ ${Number(o.totalAmount).toLocaleString()}）</p>
+              ${o.note ? `<p class="text-stone-500"><strong>備註：</strong>${escapeHtml(o.note)}</p>` : ''}
             </div>
 
             <div class="flex flex-wrap md:flex-col items-end gap-2 shrink-0">
               ${!isVoid ? `
               <label class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 ${isShipped ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-stone-300 bg-stone-50 text-stone-800 hover:border-emerald-500'} font-black text-xs transition select-none">
                 <input type="checkbox" ${isShipped ? 'checked' : ''} onchange="toggleShipment('${o.orderId}', this.checked)" class="w-4 h-4 rounded accent-emerald-600">
-                <span>${isShipped ? `✅ 已出貨 (${o.shippedTime})` : '打勾確認已出貨'}</span>
+                <span>${isShipped ? `✅ 已出貨 (${escapeHtml(o.shippedTime)})` : '打勾確認已出貨'}</span>
               </label>` : `<span class="px-3 py-1.5 rounded-xl bg-rose-100 text-rose-800 font-black text-xs">🚫 已作廢（待顧客刪除或恢復）</span>`}
 
               <div class="flex flex-wrap items-center justify-end gap-1.5">
@@ -2652,7 +2685,9 @@
         }
       });
       if (tab === 'track') {
-        syncFromCloud(false);
+        // Require explicit full phone/order ID query rather than dumping all orders
+        const qVal = (document.getElementById('track-query')?.value || '').trim();
+        if (qVal) searchCustomerOrders();
       }
     }
 
@@ -2670,7 +2705,6 @@
       renderVarietyCards();
       renderCart();
       initCityDropdown();
-      syncFromCloud(false);
     });
   </script>
 </body>
