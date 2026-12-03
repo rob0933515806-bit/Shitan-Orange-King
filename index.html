@@ -2106,11 +2106,14 @@
       }
 
       const anyVerified = matched.some(o => o.recipientVerified === true);
+      const isBackendV27 = matched.some(o => typeof o.recipientVerified === 'boolean');
       if (isRecPhoneValid) {
-        if (anyVerified) {
+        if (!isBackendV27) {
+          showToast('⚠️ Google Apps Script 尚未部署最新版本，請先更新部署為新版本');
+        } else if (anyVerified) {
           showToast('✅ 已核對收件人電話，可修改或刪除符合的未出貨訂單');
         } else {
-          showToast('⚠️ 輸入的收件人電話與待出貨訂單不符，請確認後再按「立即查詢」');
+          showToast('⚠️ 輸入的收件人電話與試算表該筆收件人電話不符');
         }
       } else {
         showToast(`✅ 已查詢到 ${matched.length} 筆訂單（個資已遮罩）`);
@@ -2155,7 +2158,9 @@
              </div>`;
         } else {
           const mismatchHint = isRecPhoneValid
-            ? `⚠️ 您輸入的收件人電話（${escapeHtml(normRecPhone)}）與本筆收件人電話不符，無法解鎖修改／刪除。`
+            ? (!isBackendV27
+                ? `⚠️ 後端 Google Apps Script 尚未部署最新版本（尚未支援「收件人電話核對」），請園主至 Apps Script 貼上最新指令碼並選擇「建立新版本」重新部署。`
+                : `⚠️ 您輸入的收件人電話（${escapeHtml(normRecPhone)}）與試算表紀錄的收件人電話（${escapeHtml(o.recipientPhone || '未填')}）不符，無法解鎖修改／刪除。`)
             : `🔐 如需修改或刪除此訂單，請於上方「收件人電話」欄位輸入本筆的收件人電話後再按「立即查詢」。`;
           actionBarHtml = `<div class="pt-2.5 mt-2 border-t border-amber-200/70 flex items-center justify-between gap-2">
                <span class="text-[11px] ${isRecPhoneValid ? 'text-rose-700 font-bold' : 'text-stone-600'}">${mismatchHint}</span>
