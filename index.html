@@ -590,6 +590,9 @@
               <button onclick="syncFromCloud(true)" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700">
                 🔄 同步試算表
               </button>
+              <button onclick="exportEzPostCSV()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-amber-600 hover:bg-amber-700 text-white">
+                📮 匯出 ezPost
+              </button>
               <button onclick="exportCSV()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-[#4A321F] text-[#F3D878]">
                 📥 匯出 CSV
               </button>
@@ -3324,6 +3327,65 @@
         s = "'" + s;
       }
       return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    function exportEzPostCSV() {
+      const targetOrders = orders.filter(
+        o => o.status !== '已作廢' && o.deliveryMethod === '宅配寄送'
+      );
+      if (targetOrders.length === 0) {
+        showToast('⚠️ 目前沒有可匯出至 ezPost 的宅配訂單');
+        return;
+      }
+
+      const headers = [
+        'ROW_NO', 'MAIL_RNAME', 'MAIL_RPHONE', 'MAIL_RADD_TYPE_NAME', 'MAIL_RADD_OTHER',
+        'MAIL_CONTRACT_NO', 'MAIL_SNAME', 'MAIL_SPHONE', 'MAIL_SADD_OTHER', 'MAIL_SEMAIL',
+        'MAIL_CONTENTS_NAME', 'MAIL_CONTENTS', 'MAIL_WEIGHT_TOTAL', 'MAIL_PACKAGE_SIZE_NAME',
+        'MAIL_LENGTH_TOTAL', 'VALUE_DECLARED_AMOUNT', 'MAIL_UNDELIVER_OPTNO_NAME',
+        'MAIL_CONTENTS_NO', 'MAIL_CONTENTS_ALL', 'MAIL_UNDELIVER_OPTNO', 'MAIL_RADD_TYPE',
+        'MAIL_RADD_ZIP', 'MAIL_SADD_ZIP', 'MAIL_PACKAGE_SIZE', 'MAIL_TYPE'
+      ];
+
+      const rows = targetOrders.map((o, idx) => {
+        const recZip = String(o.zipCode || '').replace(/\D/g, '');
+        const rowObj = {
+          ROW_NO: idx + 1,
+          MAIL_RNAME: o.recipientName || '',
+          MAIL_RPHONE: normalizePhone(o.recipientPhone) || '',
+          MAIL_RADD_TYPE_NAME: '一般地址',
+          MAIL_RADD_OTHER: o.address || '',
+          MAIL_CONTRACT_NO: '',
+          MAIL_SNAME: '謝英杰',
+          MAIL_SPHONE: '0963678217',
+          MAIL_SADD_OTHER: '苗栗縣獅潭鄉新店村156之2號',
+          MAIL_SEMAIL: '',
+          MAIL_CONTENTS_NAME: '食品',
+          MAIL_CONTENTS: o.itemsText || '',
+          MAIL_WEIGHT_TOTAL: '',
+          MAIL_PACKAGE_SIZE_NAME: '0.自備箱袋(信封)',
+          MAIL_LENGTH_TOTAL: '',
+          VALUE_DECLARED_AMOUNT: '',
+          MAIL_UNDELIVER_OPTNO_NAME: '退回寄件人(另付退回費)',
+          MAIL_CONTENTS_NO: '2',
+          MAIL_CONTENTS_ALL: '食品',
+          MAIL_UNDELIVER_OPTNO: '1',
+          MAIL_RADD_TYPE: '001',
+          MAIL_RADD_ZIP: recZip,
+          MAIL_SADD_ZIP: '354',
+          MAIL_PACKAGE_SIZE: '0',
+          MAIL_TYPE: '202'
+        };
+        return headers.map(h => sanitizeCsvCell(rowObj[h])).join(',');
+      });
+
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `橘子王_ezPost整段地址匯出_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      showToast(`📮 已匯出 ${targetOrders.length} 筆 ezPost 宅配訂單`);
     }
 
     function exportCSV() {
