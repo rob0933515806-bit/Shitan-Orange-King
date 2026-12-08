@@ -466,7 +466,7 @@
  <div class="flex flex-wrap items-center justify-between gap-2">
  <div>
  <h3 class="text-base font-black text-[#4A321F]">🚫 品種「已售完／開放下單」管理</h3>
- <p class="text-[11px] text-stone-500 mt-0.5">切換「已售完」後，前台「鮮果預訂」會立即停用該品種的加入下單按鈕，並同步阻擋改單與送單。</p>
+ <p class="text-[11px] text-stone-500 mt-0.5">切換後會同步寫入試算表「品種狀態」，所有訪客重新整理或切換分頁皆會看到最新下單狀態。</p>
  </div>
  <span id="admin-soldout-summary" class="text-xs font-bold text-stone-700 bg-stone-100 px-2.5 py-1 rounded-full"></span>
  </div>
@@ -860,6 +860,48 @@
  } else {
  badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
  badge.textContent = '✅ 已綁定同步';
+ }
+ }
+
+ // ==================== 3B. SHARED VARIETY AVAILABILITY SYNC ====================
+ function applyAvailabilityList(list) {
+ if (!Array.isArray(list) || list.length === 0) return;
+ let changed = false;
+ list.forEach(entry => {
+ if (!entry || !entry.id) return;
+ const v = VARIETIES.find(item => item.id === String(entry.id).trim());
+ if (!v) return;
+ const nextSoldOut = Boolean(entry.soldOut);
+ const nextStatus = String(entry.status || '').trim() || (nextSoldOut
+ ? '本季已售完'
+ : (v.seasonText.includes('2月底') ? '年節禮盒預購' : '開放預購中'));
+ if (v.soldOut !== nextSoldOut || v.status !== nextStatus) {
+ v.soldOut = nextSoldOut;
+ v.status = nextStatus;
+ changed = true;
+ }
+ });
+ if (changed) {
+ cartItems = cartItems.filter(ci => {
+ const v = VARIETIES.find(item => item.id === ci.varietyId);
+ return !(v && v.soldOut);
+ });
+ }
+ renderVarietyCards();
+ renderAdminVarietyControls();
+ renderCart();
+ }
+
+ async function fetchPublicAvailability(silent = true) {
+ try {
+ const resp = await fetch(`${GAS_URL}?mode=getAvailability&t=${Date.now()}`);
+ const json = await resp.json();
+ if (json && json.status === 'ok' && Array.isArray(json.varieties)) {
+ applyAvailabilityList(json.varieties);
+ if (!silent) showToast('✅ 已更新最新鮮果下單狀態');
+ }
+ } catch (err) {
+ if (!silent) console.error(err);
  }
  }
 
@@ -1274,7 +1316,6 @@
  }
 
  function computeConsolidatedSummary() {
- // 將同目的地的 10 斤裝每 2 份（共 20 斤）打包為 1 箱 20 斤裝（運費 $150/箱），奇數剩餘 1 份維持 10 斤裝（運費 $100）
  const buckets = new Map();
  const non10Items = [];
 
@@ -2020,6 +2061,18 @@
  return;
  }
 
+ await fetchPublicAvailability(true);
+ const soldOutCartItem = cartItems.find(ci => {
+ const v = VARIETIES.find(item => item.id === ci.varietyId);
+ return v && v.soldOut;
+ });
+ if (soldOutCartItem) {
+ showToast(`⚠️ 「${soldOutCartItem.varietyName}」目前已售完，已為您從清單移除，請重新確認金額再送出！`);
+ renderVarietyCards();
+ renderCart();
+ return;
+ }
+
  const buyerName = document.getElementById('buyer-name').value.trim();
  const buyerPhone = normalizePhone(document.getElementById('buyer-phone').value.trim());
  if (!buyerName || !isValidAnyPhone(buyerPhone)) {
@@ -2351,6 +2404,7 @@
  }
 
  async function syncFromCloud(showNotification = false) {
+ await fetchPublicAvailability(true);
  const isAdminVisible = !document.getElementById('admin-dashboard').classList.contains('hidden');
  if (isAdminVisible && adminAuthToken) {
  try {
@@ -2379,6 +2433,9 @@
  recipients: Array.isArray(c.recipients) ? c.recipients : []
  }));
  }
+ if (Array.isArray(json.varieties)) {
+ applyAvailabilityList(json.varieties);
+ }
  renderAdminVarietyControls();
  renderAdminCustomers();
  renderAdminOrders();
@@ -2401,7 +2458,7 @@
  const qVal = (document.getElementById('track-query')?.value || '').trim();
  const qName = (document.getElementById('track-buyer-name')?.value || '').trim();
  if (!qVal || !qName) {
- if (showNotification) showToast('⚠️ 請先輸入訂購人電話與姓名再查詢');
+ if (showNotification) showToast('✅ 已同步最新鮮果下單狀態');
  return;
  }
  await searchCustomerOrders(true);
@@ -2955,6 +3012,9 @@
  recipients: Array.isArray(c.recipients) ? c.recipients : []
  }));
  }
+ if (Array.isArray(json.varieties)) {
+ applyAvailabilityList(json.varieties);
+ }
  document.getElementById('admin-login-box').classList.add('hidden');
  document.getElementById('admin-dashboard').classList.remove('hidden');
  renderAdminVarietyControls();
@@ -3455,6 +3515,9 @@
  if (mobileBar) {
  mobileBar.classList.toggle('hidden', tab !== 'order' || cartItems.length === 0);
  }
+ if (tab === 'order') {
+ fetchPublicAvailability(true);
+ }
  if (tab === 'track') {
  const qVal = (document.getElementById('track-query')?.value || '').trim();
  const qName = (document.getElementById('track-buyer-name')?.value || '').trim();
@@ -3470,19 +3533,49 @@
  window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
  }
 
-
- function toggleVarietySoldOut(varietyId, makeSoldOut) {
+ async function toggleVarietySoldOut(varietyId, makeSoldOut) {
  const v = VARIETIES.find(item => item.id === varietyId);
  if (!v) return;
- v.soldOut = Boolean(makeSoldOut);
- v.status = v.soldOut
+ const nextSoldOut = Boolean(makeSoldOut);
+ const nextStatus = nextSoldOut
  ? '本季已售完'
  : (v.seasonText.includes('2月底') ? '年節禮盒預購' : '開放預購中');
+
+ v.soldOut = nextSoldOut;
+ v.status = nextStatus;
+ if (nextSoldOut) {
+ cartItems = cartItems.filter(ci => ci.varietyId !== varietyId);
+ }
  renderVarietyCards();
  renderAdminVarietyControls();
- showToast(v.soldOut
- ? `🚫 已將「${v.name}」設為「已售完」，前台已停止下單`
- : `✅ 已恢復「${v.name}」開放下單（${v.status}）`);
+ renderCart();
+
+ try {
+ updateSyncBanner('syncing');
+ const resp = await fetch(GAS_URL, {
+ method: 'POST',
+ headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+ body: JSON.stringify({
+ action: 'setVarietySoldOut',
+ adminToken: adminAuthToken,
+ varietyId: varietyId,
+ soldOut: nextSoldOut,
+ status: nextStatus
+ })
+ });
+ const json = await resp.json();
+ if (json && json.status === 'ok' && Array.isArray(json.varieties)) {
+ applyAvailabilityList(json.varieties);
+ }
+ updateSyncBanner('idle');
+ showToast(nextSoldOut
+ ? `🚫 已將「${v.name}」設為「已售完」並同步試算表`
+ : `✅ 已恢復「${v.name}」開放下單（${nextStatus}）並同步試算表`);
+ } catch (err) {
+ console.error(err);
+ updateSyncBanner('error');
+ showToast('⚠️ 試算表同步失敗，請按「立即重新同步」確認');
+ }
  }
 
  function renderAdminVarietyControls() {
@@ -3524,6 +3617,10 @@
  renderAdminVarietyControls();
  renderCart();
  initCityDropdown();
+ fetchPublicAvailability(true);
+ setInterval(() => {
+ fetchPublicAvailability(true);
+ }, 45000);
  });
  </script>
 </body>
