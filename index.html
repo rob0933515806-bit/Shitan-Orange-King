@@ -328,11 +328,30 @@
  </p>
  </div>
 
- <!-- Order Note -->
+ <!-- 匯款後5碼與到貨／自取時段偏好 -->
+ <div class="space-y-2.5 bg-stone-50/90 border border-stone-200/90 rounded-xl p-3">
+ <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
  <div>
- <label class="block text-xs font-bold text-stone-700 mb-1">整筆訂單備註（選填：匯款後 5 碼或到貨時間需求）</label>
- <input type="text" id="order-note" maxlength="200" placeholder="例：已轉帳後5碼 12345／希望週末送達"
- class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+ <label for="remit-last5" class="block text-xs font-bold text-stone-700 mb-1">轉帳帳號後 5 碼（選填，可稍後補填）</label>
+ <input type="text" id="remit-last5" inputmode="numeric" maxlength="5" placeholder="例：12345"
+ oninput="this.value = this.value.replace(/\D/g, '').slice(0, 5)"
+ class="w-full px-3 py-1.5 text-sm font-mono font-bold border border-stone-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+ </div>
+ <div>
+ <label class="block text-xs font-bold text-stone-700 mb-1">到貨／自取時段偏好（點選快速帶入）</label>
+ <div class="flex flex-wrap gap-1.5">
+ <button type="button" onclick="appendTimePreference('上午時段')" class="px-2 py-1 rounded-lg bg-white hover:bg-amber-100 border border-stone-300 text-[11px] font-bold text-stone-700">上午</button>
+ <button type="button" onclick="appendTimePreference('下午時段')" class="px-2 py-1 rounded-lg bg-white hover:bg-amber-100 border border-stone-300 text-[11px] font-bold text-stone-700">下午</button>
+ <button type="button" onclick="appendTimePreference('週末皆可')" class="px-2 py-1 rounded-lg bg-white hover:bg-amber-100 border border-stone-300 text-[11px] font-bold text-stone-700">週末皆可</button>
+ <button type="button" onclick="appendTimePreference('到貨前電聯')" class="px-2 py-1 rounded-lg bg-white hover:bg-amber-100 border border-stone-300 text-[11px] font-bold text-stone-700">到貨前電聯</button>
+ </div>
+ </div>
+ </div>
+ <div>
+ <label for="order-note" class="block text-xs font-bold text-stone-700 mb-1">整筆訂單備註（選填：特殊需求、送禮小卡或自取預計時間）</label>
+ <input type="text" id="order-note" maxlength="200" placeholder="例：希望週末送達／週六上午去獅潭果園自取"
+ class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+ </div>
  </div>
 
  <button type="submit" id="submit-btn"
@@ -604,6 +623,17 @@
  <option value="pending">僅顯示「待出貨」</option>
  <option value="shipped">僅顯示「已出貨」</option>
  <option value="void">僅顯示「已作廢」</option>
+ </select>
+ <select id="admin-variety-filter" onchange="renderAdminOrders()" class="px-3 py-1.5 text-xs font-bold border border-stone-300 rounded-lg bg-white">
+ <option value="all">全部品種</option>
+ <option value="海梨柑">海梨柑</option>
+ <option value="茂谷柑">茂谷柑</option>
+ <option value="桶柑">桶柑</option>
+ <option value="椪柑">椪柑</option>
+ <option value="佛利蒙柑">佛利蒙柑</option>
+ <option value="黃皮砂糖橘">黃皮砂糖橘</option>
+ <option value="綠皮砂糖橘">綠皮砂糖橘</option>
+ <option value="帝王柑">帝王柑</option>
  </select>
  <button onclick="syncFromCloud(true)" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700">
  🔄 同步試算表
@@ -2097,7 +2127,12 @@
 
  const resolvedOrders = [];
  const nowStr = formatNow();
- const orderNote = document.getElementById('order-note').value.trim();
+ const rawUserNote = document.getElementById('order-note').value.trim();
+ const remit5 = (document.getElementById('remit-last5')?.value || '').replace(/\D/g, '').slice(0, 5);
+ const hasAlready5 = /(?:後\s*5\s*碼|末\s*5\s*碼)[:：\s]*\d{5}/.test(rawUserNote);
+ const orderNote = remit5 && !hasAlready5
+ ? (rawUserNote ? `${rawUserNote}（匯款後5碼：${remit5}）` : `匯款後5碼：${remit5}`)
+ : rawUserNote;
 
  const itemMetaList = [];
  for (let idx = 0; idx < cartItems.length; idx++) {
@@ -2412,6 +2447,8 @@
  renderVarietyCards();
  renderCart();
  document.getElementById('order-note').value = '';
+ const r5El = document.getElementById('remit-last5');
+ if (r5El) r5El.value = '';
  }
 
  function copyLastOrderReceipt() {
@@ -2485,6 +2522,33 @@
  }
  await searchCustomerOrders(true);
  if (showNotification) showToast('🔄 已重新查詢最新狀態');
+ }
+
+ function appendTimePreference(tag) {
+ const noteEl = document.getElementById('order-note');
+ if (!noteEl) return;
+ const current = noteEl.value.trim();
+ if (current.includes(tag)) return;
+ noteEl.value = current ? `${current}、${tag}` : tag;
+ showToast(`🕒 已加入時段需求：${tag}`);
+ }
+
+ function extractRemitLast5(o) {
+ if (!o) return '';
+ if (o.remitLast5) return String(o.remitLast5).replace(/\D/g, '').slice(0, 5);
+ const combined = `${o.note || ''} ${o.adminReply || ''}`;
+ const m = combined.match(/(?:後\s*5\s*碼|末\s*5\s*碼|轉帳後5碼|匯款後5碼)[:：\s]*(\d{5})/);
+ if (m) return m[1];
+ const m2 = String(o.note || '').match(/\b(\d{5})\b/);
+ return m2 ? m2[1] : '';
+ }
+
+ function extractTrackingNo(o) {
+ if (!o) return '';
+ if (o.trackingNo) return String(o.trackingNo).trim();
+ const combined = `${o.adminReply || ''} ${o.note || ''}`;
+ const m = combined.match(/(?:宅配單號|託運單號|單號)[:：\s]*([A-Za-z0-9\-]{6,25})/);
+ return m ? m[1] : '';
  }
 
  function isOrderPaid(o) {
@@ -2640,11 +2704,27 @@
  return;
  }
 
+ const activeMatched = matched.filter(x => x.status !== '已作廢');
+ const batchTotalAmt = activeMatched.reduce((s, x) => s + (Number(x.totalAmount) || 0), 0);
+ const batchTotalBoxes = activeMatched.reduce((s, x) => s + (Number(x.totalBoxes) || 0), 0);
+ const batchBannerHtml = activeMatched.length > 0 ? `
+ <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+ <div>
+ <p class="font-black text-[#4A321F] text-sm">🧾 有效訂單合計：${activeMatched.length} 筆寄件單 ／ 共 ${batchTotalBoxes} 箱</p>
+ <p class="text-stone-600 mt-0.5">若有多筆分寄或併箱，以下為有效訂單應付總金額參考（已作廢訂單不列入）。</p>
+ </div>
+ <div class="text-right">
+ <span class="text-[11px] font-bold text-amber-800 block">本批預估總金額</span>
+ <span class="text-xl font-black text-[#E67E22]">NT$ ${batchTotalAmt.toLocaleString()}</span>
+ </div>
+ </div>
+ ` : '';
+
  if (!specificOrderId) {
  showToast(`✅ 已查詢到 ${matched.length} 筆訂單（個資已遮罩）`);
  }
 
- container.innerHTML = matched.map(o => {
+ container.innerHTML = batchBannerHtml + matched.map(o => {
  const isShipped = o.status === '已出貨';
  const isVoid = o.status === '已作廢';
  const paidFlag = isOrderPaid(o);
@@ -2719,7 +2799,8 @@
  </div>
  <div class="text-xs text-stone-600 space-y-1 pt-2 border-t border-stone-100">
  <p><strong>訂購內容：</strong>${escapeHtml(o.itemsText)}（共 ${o.totalBoxes} 箱 ／ NT$ ${Number(o.totalAmount).toLocaleString()}）</p>
- <p><strong>匯款狀態：</strong>${isVoid ? '<span class="text-stone-400">訂單已作廢</span>' : (paidFlag ? `<span class="text-sky-700 font-black">✅ 園主已確認收到匯款${paidTimeStr ? `（${escapeHtml(paidTimeStr)}）` : ''}</span>` : '<span class="text-amber-800 font-bold">⏳ 尚未確認入帳（若已轉帳請稍候對帳，或來電／LINE 告知後5碼）</span>')}</p>
+ <p><strong>匯款狀態：</strong>${isVoid ? '<span class="text-stone-400">訂單已作廢</span>' : (paidFlag ? `<span class="text-sky-700 font-black">✅ 園主已確認收到匯款${paidTimeStr ? `（${escapeHtml(paidTimeStr)}）` : ''}</span>` : `<span class="text-amber-800 font-bold">⏳ 尚未確認入帳${extractRemitLast5(o) ? `（已留後5碼：${escapeHtml(extractRemitLast5(o))}）` : '（若已轉帳請稍候對帳，或來電／LINE 告知後5碼）'}</span>`)}</p>
+ ${extractTrackingNo(o) ? `<p><strong>宅配／託運單號：</strong><span class="font-mono font-bold text-emerald-800">${escapeHtml(extractTrackingNo(o))}</span></p>` : ''}
  <p><strong>配送方式：</strong>${escapeHtml(o.deliveryMethod)} → ${escapeHtml(o.masked ? o.recipientName : maskName(o.recipientName))}（${escapeHtml(o.masked ? o.recipientPhone : maskPhone(o.recipientPhone))}）</p>
  <p><strong>送達地址：</strong>${escapeHtml(o.masked ? o.address : maskAddress(o.address, o.deliveryMethod === '苗栗獅潭果園自取'))}</p>
  ${getCleanCustomerNote(o.note) ? `<p><strong>顧客備註：</strong>${escapeHtml(getCleanCustomerNote(o.note))}</p>` : ''}
@@ -3498,12 +3579,14 @@
  }
 
  const filter = document.getElementById('admin-filter').value;
+ const varFilter = document.getElementById('admin-variety-filter')?.value || 'all';
  const filtered = orders.filter(o => {
- if (filter === 'unpaid') return o.status !== '已作廢' && !isOrderPaid(o);
- if (filter === 'paid') return o.status !== '已作廢' && isOrderPaid(o);
- if (filter === 'pending') return o.status !== '已出貨' && o.status !== '已作廢';
- if (filter === 'shipped') return o.status === '已出貨';
- if (filter === 'void') return o.status === '已作廢';
+ if (filter === 'unpaid' && !(o.status !== '已作廢' && !isOrderPaid(o))) return false;
+ if (filter === 'paid' && !(o.status !== '已作廢' && isOrderPaid(o))) return false;
+ if (filter === 'pending' && !(o.status !== '已出貨' && o.status !== '已作廢')) return false;
+ if (filter === 'shipped' && o.status !== '已出貨') return false;
+ if (filter === 'void' && o.status !== '已作廢') return false;
+ if (varFilter !== 'all' && !String(o.itemsText || '').includes(varFilter)) return false;
  return true;
  });
 
@@ -3532,6 +3615,7 @@
  ${!isVoid ? (paidFlag
  ? `<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-black">💳 已確認匯款</span>`
  : `<span class="px-2 py-0.5 rounded bg-stone-100 text-stone-600 font-bold">💰 待確認匯款</span>`) : ''}
+ ${extractRemitLast5(o) ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-mono font-black">後5碼:${escapeHtml(extractRemitLast5(o))}</span>` : ''}
  ${isVoid ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-black">🚫 已作廢</span>` : ''}
  <span class="text-stone-400">${escapeHtml(o.orderTime)}</span>
  </div>
@@ -3605,7 +3689,9 @@
  function copyLineNotify(orderId) {
  const o = orders.find(x => x.orderId === orderId);
  if (!o) return;
- const text = `${o.buyerName} 您好！感謝訂購苗栗獅潭「橘子王」鮮果（訂單編號：${o.orderId}），您寄給 ${o.recipientName} 的 ${o.itemsText} 已新鮮裝箱出貨囉！預計 1~2 個工作天送達，請留意宅配電話，謝謝您！`;
+ const trackNo = extractTrackingNo(o);
+ const trackLine = trackNo ? `（宅配單號：${trackNo}）` : '';
+ const text = `${o.buyerName} 您好！感謝訂購苗栗獅潭「橘子王」鮮果（訂單編號：${o.orderId}），您寄給 ${o.recipientName} 的 ${o.itemsText}${trackLine} 已新鮮裝箱出貨囉！預計 1~2 個工作天送達，請留意宅配電話，謝謝您！`;
  navigator.clipboard.writeText(text).then(() => showToast('💬 已複製 LINE 出貨通知訊息！'));
  }
 
