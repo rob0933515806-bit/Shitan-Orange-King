@@ -2213,7 +2213,8 @@
  shippedTime: '',
  paid: false,
  paymentStatus: '待確認匯款',
- paidTime: ''
+ paidTime: '',
+ adminReply: ''
  });
  }
 
@@ -2239,7 +2240,8 @@
  shippedTime: '',
  paid: false,
  paymentStatus: '待確認匯款',
- paidTime: ''
+ paidTime: '',
+ adminReply: ''
  });
  }
 
@@ -2263,7 +2265,8 @@
  shippedTime: '',
  paid: false,
  paymentStatus: '待確認匯款',
- paidTime: ''
+ paidTime: '',
+ adminReply: ''
  });
  });
  });
@@ -2288,7 +2291,8 @@
  shippedTime: '',
  paid: false,
  paymentStatus: '待確認匯款',
- paidTime: ''
+ paidTime: '',
+ adminReply: ''
  });
  });
  }
@@ -2499,6 +2503,30 @@
  return m && m[1] ? m[1].trim() : '';
  }
 
+ function getOrderAdminReply(o) {
+ if (!o) return '';
+ if (o.adminReply && String(o.adminReply).trim()) return String(o.adminReply).trim();
+ const m = String(o.note || '').match(/【園主回覆：([^】]*)】/);
+ return m && m[1] ? m[1].trim() : '';
+ }
+
+ function getCleanCustomerNote(rawNote) {
+ return String(rawNote || '')
+ .replace(/\s*【已確認匯款[^】]*】/g, '')
+ .replace(/\s*【園主回覆：[^】]*】/g, '')
+ .trim();
+ }
+
+ function buildCombinedNote(cleanNote, paidFlag, paidTime, adminReply) {
+ const parts = [];
+ const c = String(cleanNote || '').trim();
+ if (c) parts.push(c);
+ if (paidFlag) parts.push(`【已確認匯款 ${paidTime || ''}】`.trim());
+ const r = String(adminReply || '').replace(/[【】]/g, '').trim();
+ if (r) parts.push(`【園主回覆：${r}】`);
+ return parts.join(' ');
+ }
+
  // ==================== 8. CUSTOMER TRACKING & PER-CARD UNLOCK ====================
  function maskName(name) {
  const s = String(name || '').trim();
@@ -2694,7 +2722,11 @@
  <p><strong>匯款狀態：</strong>${isVoid ? '<span class="text-stone-400">訂單已作廢</span>' : (paidFlag ? `<span class="text-sky-700 font-black">✅ 園主已確認收到匯款${paidTimeStr ? `（${escapeHtml(paidTimeStr)}）` : ''}</span>` : '<span class="text-amber-800 font-bold">⏳ 尚未確認入帳（若已轉帳請稍候對帳，或來電／LINE 告知後5碼）</span>')}</p>
  <p><strong>配送方式：</strong>${escapeHtml(o.deliveryMethod)} → ${escapeHtml(o.masked ? o.recipientName : maskName(o.recipientName))}（${escapeHtml(o.masked ? o.recipientPhone : maskPhone(o.recipientPhone))}）</p>
  <p><strong>送達地址：</strong>${escapeHtml(o.masked ? o.address : maskAddress(o.address, o.deliveryMethod === '苗栗獅潭果園自取'))}</p>
- ${o.note ? `<p><strong>備註：</strong>${escapeHtml(String(o.note).replace(/\s*【已確認匯款[^】]*】/g, '').trim())}</p>` : ''}
+ ${getCleanCustomerNote(o.note) ? `<p><strong>顧客備註：</strong>${escapeHtml(getCleanCustomerNote(o.note))}</p>` : ''}
+ ${getOrderAdminReply(o) ? `<div class="mt-1.5 p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950">
+ <p class="font-black text-[#4A321F] flex items-center gap-1">💬 園主回覆：</p>
+ <p class="mt-0.5 leading-relaxed whitespace-pre-line">${escapeHtml(getOrderAdminReply(o))}</p>
+ </div>` : ''}
  <p class="text-stone-400">下單時間：${escapeHtml(o.orderTime)}</p>
  </div>
  ${actionBarHtml}
@@ -2832,7 +2864,7 @@
  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
  <div>
  <label class="block text-[11px] font-bold text-stone-700 mb-0.5">備註</label>
- <input type="text" id="cust-edit-note-${escapeHtml(orderId)}" maxlength="200" value="${escapeHtml(target.note || '')}"
+ <input type="text" id="cust-edit-note-${escapeHtml(orderId)}" maxlength="200" value="${escapeHtml(getCleanCustomerNote(target.note))}"
  class="w-full px-2 py-1.5 border border-stone-300 rounded-lg bg-white">
  </div>
  <div>
@@ -2927,10 +2959,9 @@
 
  const prevPaid = isOrderPaid(target);
  const prevPaidTime = getOrderPaidTime(target);
- const cleanEditNote = note.replace(/\s*【已確認匯款[^】]*】/g, '').trim();
- const finalEditNote = prevPaid
- ? (cleanEditNote ? `${cleanEditNote} 【已確認匯款 ${prevPaidTime}】` : `【已確認匯款 ${prevPaidTime}】`)
- : cleanEditNote;
+ const prevReply = getOrderAdminReply(target);
+ const cleanEditNote = getCleanCustomerNote(note);
+ const finalEditNote = buildCombinedNote(cleanEditNote, prevPaid, prevPaidTime, prevReply);
  const updatedPayload = {
  ...target,
  deliveryMethod: method,
@@ -2941,6 +2972,7 @@
  itemsText: `${vName}(${size}-${weight}斤裝)x${qty}`,
  totalBoxes: qty,
  totalAmount,
+ adminReply: prevReply,
  note: finalEditNote
  };
 
@@ -3307,6 +3339,44 @@
  }
  }
 
+ async function saveAdminOrderReply(orderId) {
+ const target = orders.find(o => o.orderId === orderId);
+ if (!target) return;
+ const inputEl = document.getElementById(`admin-reply-input-${orderId}`);
+ const rawReply = inputEl ? inputEl.value.trim() : '';
+ const cleanReply = rawReply.replace(/[【】]/g, '').trim();
+
+ const paidFlag = isOrderPaid(target);
+ const paidTime = getOrderPaidTime(target);
+ const cleanNote = getCleanCustomerNote(target.note);
+
+ target.adminReply = cleanReply;
+ target.note = buildCombinedNote(cleanNote, paidFlag, paidTime, cleanReply);
+
+ renderAdminOrders();
+
+ try {
+ updateSyncBanner('syncing');
+ await fetch(GAS_URL, {
+ method: 'POST',
+ mode: 'no-cors',
+ headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+ body: JSON.stringify({
+ action: 'replyOrder',
+ adminToken: adminAuthToken,
+ orderId: orderId,
+ adminReply: cleanReply,
+ note: target.note
+ })
+ });
+ updateSyncBanner('idle');
+ showToast(cleanReply ? `💬 已儲存園主回覆（${orderId}）並同步試算表` : `已清除園主回覆（${orderId}）`);
+ } catch (err) {
+ updateSyncBanner('error');
+ showToast('⚠️ 雲端同步異常，請稍後再試');
+ }
+ }
+
  async function togglePaymentConfirmed(orderId, checked) {
  const target = orders.find(o => o.orderId === orderId);
  if (!target) return;
@@ -3316,11 +3386,9 @@
  target.paymentStatus = checked ? '已確認匯款' : '待確認匯款';
  target.paidTime = paidTime;
 
- // Sync fallback tag in note so even legacy GAS scripts without a dedicated column persist & return it to customer tracking
- const cleanNote = String(target.note || '').replace(/\s*【已確認匯款[^】]*】/g, '').trim();
- target.note = checked
- ? (cleanNote ? `${cleanNote} 【已確認匯款 ${paidTime}】` : `【已確認匯款 ${paidTime}】`)
- : cleanNote;
+ const cleanNote = getCleanCustomerNote(target.note);
+ const currentReply = getOrderAdminReply(target);
+ target.note = buildCombinedNote(cleanNote, checked, paidTime, currentReply);
 
  renderAdminOrders();
 
@@ -3450,7 +3518,8 @@
  const isVoid = o.status === '已作廢';
  const paidFlag = isOrderPaid(o);
  const paidTimeStr = getOrderPaidTime(o);
- const cleanDisplayNote = String(o.note || '').replace(/\s*【已確認匯款[^】]*】/g, '').trim();
+ const cleanDisplayNote = getCleanCustomerNote(o.note);
+ const currentAdminReply = getOrderAdminReply(o);
  const cardStyle = isVoid
  ? 'bg-rose-50/40 border-rose-200 opacity-90'
  : (isShipped ? 'bg-emerald-50/40 border-emerald-200' : 'bg-white border-stone-200');
@@ -3472,7 +3541,18 @@
  </p>
  <p class="text-stone-700"><strong>地址：</strong>${o.zipCode ? `[${escapeHtml(o.zipCode)}] ` : ''}${escapeHtml(o.address)}</p>
  <p class="text-orange-800 font-bold"><strong>明細：</strong>${escapeHtml(o.itemsText)}（共 ${Number(o.totalBoxes) || 0} 箱 ／ NT$ ${Number(o.totalAmount).toLocaleString()}）</p>
- ${cleanDisplayNote ? `<p class="text-stone-500"><strong>備註：</strong>${escapeHtml(cleanDisplayNote)}</p>` : ''}
+ ${cleanDisplayNote ? `<p class="text-stone-600"><strong>顧客備註：</strong>${escapeHtml(cleanDisplayNote)}</p>` : ''}
+ <div class="pt-1.5 mt-1.5 border-t border-stone-200/70 flex flex-wrap items-center gap-1.5">
+ <span class="font-bold text-[#4A321F] shrink-0">💬 園主回覆：</span>
+ <input type="text" id="admin-reply-input-${escapeHtml(o.orderId)}" value="${escapeHtml(currentAdminReply)}" maxlength="200"
+ placeholder="輸入回覆給顧客看的訊息（例如：預計週五採收寄出、已收到匯款謝謝）"
+ onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveAdminOrderReply('${escapeHtml(o.orderId)}'); }"
+ class="flex-1 min-w-[210px] px-2.5 py-1 text-xs border border-amber-300 rounded-lg bg-amber-50/50 text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+ <button type="button" onclick="saveAdminOrderReply('${escapeHtml(o.orderId)}')"
+ class="px-2.5 py-1 rounded-lg bg-[#4A321F] hover:bg-[#3A2516] text-[#F3D878] font-bold text-[11px] shrink-0 transition">
+ 💾 儲存回覆
+ </button>
+ </div>
  </div>
 
  <div class="flex flex-wrap md:flex-col items-end gap-2 shrink-0">
@@ -3597,12 +3677,12 @@
  }
 
  function exportCSV() {
- const headers = ['訂單編號','訂購時間','訂購人姓名','訂購人電話','取貨方式','收件人姓名','收件人電話','郵遞區號','收件地址','訂購明細','總箱數','預估總金額','匯款狀態','匯款確認時間','備註','出貨狀態','出貨確認時間'];
+ const headers = ['訂單編號','訂購時間','訂購人姓名','訂購人電話','取貨方式','收件人姓名','收件人電話','郵遞區號','收件地址','訂購明細','總箱數','預估總金額','匯款狀態','匯款確認時間','顧客備註','園主回覆','出貨狀態','出貨確認時間'];
  const rows = orders.map(o => [
  o.orderId, o.orderTime, o.buyerName, o.buyerPhone, o.deliveryMethod,
  o.recipientName, o.recipientPhone, o.zipCode, o.address, o.itemsText,
  o.totalBoxes, o.totalAmount, isOrderPaid(o) ? '已確認匯款' : '待確認匯款', getOrderPaidTime(o),
- String(o.note || '').replace(/\s*【已確認匯款[^】]*】/g, '').trim(), o.status, o.shippedTime
+ getCleanCustomerNote(o.note), getOrderAdminReply(o), o.status, o.shippedTime
  ].map(sanitizeCsvCell).join(','));
  const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
